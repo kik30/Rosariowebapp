@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rezando el Rosario</title>
+<meta name="description" content="Rezando el Rosario: misterios, oraciones, letanías y guía familiar. Funciona sin internet.">
+<meta name="theme-color" content="#2C3A47">
+
+<!-- iOS / Safari -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Rosario">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script>
+  /* Aplica el tema guardado antes de pintar, para evitar parpadeos */
+  try {
+    var t = localStorage.getItem("theme");
+    if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", t);
+    var f = parseInt(localStorage.getItem("fs") || "3", 10);
+    document.documentElement.style.fontSize = [15, 16, 17, 18, 20, 22, 24, 27, 30][f] + "px";
+  } catch (e) {}
+</script>
+</head>
+<body>
+  <div id="splash" aria-hidden="true">
+    <div class="splash-glow"></div>
+    <img src="icons/icon-512.png" alt="" width="220" height="220">
+    <h1>Rezando el Rosario</h1>
+    <p>La familia que reza unida permanece unida</p>
+    <small>Aplicación realizada por Enrique Ochoa</small>
+  </div>
+
+  <div id="app"></div>
+  <noscript><p style="padding:2rem;font-family:sans-serif">Esta aplicación necesita JavaScript activado.</p></noscript>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

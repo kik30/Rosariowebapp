@@ -1,0 +1,424 @@
+"use strict";
+/* Rezando el Rosario — lógica de la aplicación (Vanilla JS) */
+
+/* ---------- utilidades ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const app = $("#app");
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+};
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const md = (s) => s.split("\n\n").map((p) =>
+  "<p>" + esc(p).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\n/g, "<br>") + "</p>").join("");
+const buzz = (p) => { try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} };
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const rise = (i) => `class="rise" style="--i:${i}"`;
+
+const COLORS = { gozosos: "#D9B44A", luminosos: "#5B9BD5", dolorosos: "#B5483F", gloriosos: "#8A78C2" };
+const IC = {
+  moon: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>',
+  sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  back: '<svg viewBox="0 0 24 24"><path d="M19 12H5M11 5l-7 7 7 7"/></svg>',
+  chev: '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg>',
+  star: '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17l-6.1 3.6 1.4-6.8L2.2 9.1l6.9-.8z"/></svg>',
+  play: '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>',
+  next: '<svg viewBox="0 0 24 24"><path d="M5 12h14M13 5l7 7-7 7"/></svg>',
+  heart: '<svg viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></svg>',
+  list: '<svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>',
+  pin: '<svg viewBox="0 0 24 24"><path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>'
+};
+
+/* ---------- ajustes: tema y tamaño de letra ---------- */
+const SIZES = [15, 16, 17, 18, 20, 22, 24, 27, 30];
+let sizeIdx = Math.min(Math.max(parseInt(store.get("fs", "3"), 10) || 3, 0), SIZES.length - 1);
+let theme = store.get("theme", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+function applySettings() {
+  document.documentElement.style.fontSize = SIZES[sizeIdx] + "px";
+  document.documentElement.dataset.theme = theme;
+  const m = $('meta[name="theme-color"]'); if (m) m.content = theme === "dark" ? "#141923" : "#2C3A47";
+  $$('[data-act="theme"]').forEach((b) => { b.innerHTML = theme === "dark" ? IC.sun : IC.moon; });
+}
+const controls = () => `<div class="ctl">
+  <button class="ib" data-act="fs-" aria-label="Reducir tamaño de letra">A<small>−</small></button>
+  <button class="ib" data-act="fs+" aria-label="Aumentar tamaño de letra">A<small>+</small></button>
+  <button class="ib" data-act="theme" aria-label="Modo nocturno">${theme === "dark" ? IC.sun : IC.moon}</button></div>`;
+const topbar = (title) => `<header class="topbar"><button class="ib" data-act="back" aria-label="Volver">${IC.back}</button><h2>${esc(title)}</h2>${controls()}</header>`;
+
+/* ---------- piezas de interfaz ---------- */
+function stars(n) {
+  let h = "";
+  for (let i = 0; i < n; i++) {
+    const x = (i * 37.7 + 13) % 100, y = (i * 53.3 + 7) % 100, d = (i * 0.37) % 3, s = 1 + (i % 3);
+    h += `<i class="star" style="left:${x}%;top:${y}%;width:${s}px;height:${s}px;animation-delay:${d}s"></i>`;
+  }
+  return `<div class="stars" aria-hidden="true">${h}</div>`;
+}
+function ringDeco(n) {
+  let c = "";
+  for (let k = 0; k < n; k++) {
+    const a = 2 * Math.PI * k / n;
+    c += `<circle cx="${50 + 44 * Math.cos(a)}" cy="${50 + 44 * Math.sin(a)}" r="${k % 10 === 0 ? 3.2 : 1.9}" fill="#E8CF7A"/>`;
+  }
+  return `<svg class="ring-deco" viewBox="0 0 100 100" aria-hidden="true">${c}</svg>`;
+}
+const quote = (text, label) => `<blockquote class="quote">${label ? `<span class="qlabel">${esc(label)}</span>` : ""}${md(text)}</blockquote>`;
+const badge = (t, big) => `<span class="badge${big ? " big" : ""}">${esc(t)}</span>`;
+const pageHead = (b, section, title, instr) =>
+  `<div><div class="phead">${badge(b, true)}<div><span class="label">${esc(section)}</span><h2>${esc(title)}</h2></div></div>${instr ? `<p class="sub">${esc(instr)}</p>` : ""}</div>`;
+function litany(lines) {
+  return `<div class="litany">` + lines.map((l) => l.inline
+    ? `<p class="ll"><span>${esc(l.leader)}</span> <span class="d">—</span> <span class="r">${esc(l.response)}</span></p>`
+    : `<p class="ll two"><span>${esc(l.leader)}</span><span class="r">${esc(l.response)}</span></p>`).join("") + `</div>`;
+}
+const LETANIAS = KYRIE.map((k) => ({ leader: k.leader, response: k.response, inline: false }))
+  .concat(INVOCACIONES.map((i) => ({ leader: i, response: "Ruega por nosotros.", inline: true })));
+const CORDERO_L = CORDERO.map((k) => ({ leader: k.leader, response: k.response, inline: false }));
+const xcard = (title, sub, body, i, open) =>
+  `<details class="xcard rise" style="--i:${i}"${open ? " open" : ""}><summary><span><b>${esc(title)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</span>${IC.chev}</summary><div class="xbody">${body}</div></details>`;
+
+/* ---------- INICIO ---------- */
+function viewHome() {
+  const now = new Date();
+  const today = GRUPOS.find((g) => g.weekdays.includes(now.getDay()));
+  const dayName = cap(now.toLocaleDateString("es-MX", { weekday: "long" }));
+  const hr = now.getHours();
+  const greet = hr < 12 ? "Buenos días" : hr < 19 ? "Buenas tardes" : "Buenas noches";
+  const mys = today.mysteries.map((m) =>
+    `<div class="mrow">${badge(m.number)}<div><b>${esc(m.title)}</b><small>Fruto: ${esc(m.fruit)}</small></div></div>`).join("");
+  const groups = GRUPOS.map((g) => `<a class="gcard${g.id === today.id ? " today" : ""}" href="#/pray/${g.id}">
+      <i style="background:${COLORS[g.id]}"></i><div><span class="t"><span>MISTERIOS</span>${g.id === today.id ? "<em>HOY</em>" : ""}</span>
+      <b>${esc(g.name.replace("Misterios ", ""))}</b><small>${esc(g.days)}</small></div></a>`).join("");
+  const ql = (href, ic, t, s) => `<a class="qlink" href="${href}"><span class="ic">${IC[ic]}</span><span><b>${t}</b><small>${s}</small></span></a>`;
+  return { html: `<div class="view">
+    <div class="toprow">${controls()}</div>
+    <section class="hero-img rise" style="--i:0"><div class="halo"></div>${stars(16)}
+      <img src="icons/icon-512.png" alt="Virgen María con el rosario" width="190" height="190"></section>
+    <div class="center rise" style="--i:1"><span class="label">${greet}</span><h1>Rezando el Rosario</h1><div class="gdiv"></div>
+      <p class="phrase">${esc(Textos.frasePortada)}</p><p class="by">— ${esc(Textos.autor)}</p></div>
+    <section class="herocard rise" style="--i:2">${stars(24)}${ringDeco(30)}
+      <span class="label">${IC.star} MISTERIOS DE HOY</span>
+      <p class="day">${esc(dayName)}</p><h2>${esc(today.name)}</h2>
+      <p class="meta">${esc(today.days)} · Cinco misterios con meditación, cita bíblica y fruto.</p>
+      <a class="btn gold shimmer" href="#/pray/${today.id}" data-fresh>${IC.play} Comenzar a Rezar</a></section>
+    ${xcard("Los 5 misterios de hoy", today.name, mys, 3)}
+    <div class="sec rise" style="--i:4"><span class="label">Elegir otros misterios</span></div>
+    <div class="grid2 rise" style="--i:5">${groups}</div>
+    <div class="sec rise" style="--i:6"><span class="label">Accesos rápidos</span></div>
+    <div class="rise" style="--i:7">
+      ${ql("#/guide", "heart", "Cómo rezar en familia", "Meditando el Rosario y 5 pasos para rezar juntos")}
+      ${ql("#/prayers", "list", "Oraciones y Letanías", "Todas las oraciones del tríptico")}
+      ${ql("#/map", "pin", "Mapa del Rosario", "Toca cada cuenta y descubre qué se reza")}</div>
+    <div class="credits rise" style="--i:8"><div class="gdiv"></div>Aplicación realizada por<b>Enrique Ochoa</b></div>
+  </div>` };
+}
+
+/* ---------- REZAR PASO A PASO ---------- */
+let P = null, keepIdx = 0;
+function buildSteps(g) {
+  const T = (badge, label, section, title, instr, text) => ({ type: "text", badge, label, section, title, instr, text });
+  const s = [
+    T("1", "Señal de la Santa Cruz", "Inicio", "La Señal de la Santa Cruz", "Haz la señal de la cruz.", Prayers.senal),
+    T("1", "Credo Niceno-Constantinopolitano", "Inicio", "Credo", "Reza el Credo.", Prayers.credo),
+    T("1", "Abre, Señor, mis labios", "Inicio", "Abre, Señor, mis labios", Prayers.abreInstruccion, Prayers.abreSenor)
+  ];
+  g.mysteries.forEach((m) => {
+    s.push({ type: "mystery", badge: String(2 * m.number), label: `${m.number}. ${m.title}`, section: `Misterio ${m.number} de 5 · Anuncio`, m, g });
+    s.push({ type: "decade", badge: String(2 * m.number + 1), label: `Decena ${m.number}: 10 Ave Marías`, section: `Misterio ${m.number} de 5 · Decena`, m });
+  });
+  s.push(
+    T("12", "Padre Nuestro", "Oraciones finales", "Padre Nuestro", "Rezar un Padre Nuestro.", Prayers.padreNuestro),
+    T("13", "Ave María por la Fe", "Oraciones finales", "Ave María por la Fe", "Primera de las tres Ave Marías.", Prayers.finalFe),
+    T("13", "Ave María por la Esperanza", "Oraciones finales", "Ave María por la Esperanza", "Segunda de las tres Ave Marías.", Prayers.finalEsperanza),
+    T("13", "Ave María por la Caridad", "Oraciones finales", "Ave María por la Caridad", "Tercera de las tres Ave Marías.", Prayers.finalCaridad),
+    T("13", "Templo y Sagrario", "Oraciones finales", "Templo y Sagrario", null, Prayers.templo),
+    T("14", "La Salve", "Oraciones finales", "Salve", "Rezar La Salve.", Prayers.salve),
+    { type: "litany", badge: "L", label: "Letanías", section: "Letanías", title: "Letanías", instr: "Llamada y respuesta. Todos responden lo resaltado.", lines: LETANIAS },
+    { type: "litany", badge: "L", label: "Cordero de Dios", section: "Letanías", title: "Cordero de Dios", instr: null, lines: CORDERO_L },
+    T("L", "Bajo tu amparo", "Letanías", "Bajo tu amparo", null, Prayers.bajoTuAmparo + "\n\n" + Prayers.rueganos)
+  );
+  return s;
+}
+
+function viewPray(gid, fresh) {
+  const g = GRUPOS.find((x) => x.id === gid) || GRUPOS[0];
+  if (fresh || !P || P.g.id !== g.id) { P = { g, steps: buildSteps(g), i: Math.min(keepIdx, 99), counts: {}, dir: 1 }; P.i = Math.min(keepIdx, P.steps.length - 1); }
+  keepIdx = 0;
+  return {
+    html: `<div class="view">
+      <header class="topbar"><button class="ib" data-act="exit" aria-label="Salir">${IC.back}</button>
+        <button class="stepmenu" data-act="menu" aria-label="Menú de pasos"><i class="dot" id="p-dot"></i>
+          <span class="sm"><small id="p-grp"></small><b id="p-lbl"></b></span>${IC.chev}</button>${controls()}</header>
+      <main id="stage"></main>
+      <footer class="pbar"><div class="prog"><i id="p-fill"></i></div><div class="beads5" id="p-beads"></div>
+        <div class="nav"><button class="btn outline" id="p-prev" data-act="prev">${IC.back} Anterior</button>
+          <span class="n" id="p-n"></span>
+          <button class="btn navy" id="p-next" data-act="next"><span id="p-nl">Siguiente</span> ${IC.next}</button></div></footer>
+    </div>`,
+    mount() { renderStep(false); }
+  };
+}
+
+function stepHtml(s) {
+  if (s.type === "text") return pageHead(s.badge, s.section, s.title, s.instr) + quote(s.text);
+  if (s.type === "litany") return pageHead(s.badge, s.section, s.title, s.instr) + litany(s.lines);
+  if (s.type === "mystery") {
+    const m = s.m;
+    return pageHead(s.badge, `${s.g.name} · Misterio ${m.number} de 5`, `${m.number}. ${m.title}`, "Anuncia el misterio y reza un Padre Nuestro.") +
+      `<div class="card"><p style="font-size:1.08rem;margin:0">${esc(m.meditation)}</p><p class="cite">(${esc(m.citation)})</p></div>
+       <div class="card fruit"><span class="label">Fruto del Misterio</span><h3>${esc(m.fruit)}</h3></div>` +
+      quote(Prayers.padreNuestro, "Padre Nuestro");
+  }
+  /* decena */
+  const m = s.m;
+  return pageHead(s.badge, `${m.number}. ${m.title}`, `Decena ${m.number}`, "Reza 10 Ave Marías y finaliza con el Gloria.") +
+    `<div class="ringwrap"><button class="ring" id="ring" aria-label="Contar Ave María"><svg viewBox="0 0 200 200">
+        <circle class="rtrack" cx="100" cy="100" r="76"/>${Array.from({ length: 10 }, (_, k) => {
+          const a = 2 * Math.PI * k / 10 - Math.PI / 2;
+          return `<circle class="rb" data-k="${k}" cx="${(100 + 76 * Math.cos(a)).toFixed(1)}" cy="${(100 + 76 * Math.sin(a)).toFixed(1)}" r="9"/>`;
+        }).join("")}
+        <g class="rcenter"><text id="rnum" x="100" y="106">0</text><text class="rof" x="100" y="132">DE 10</text></g></svg></button>
+      <p class="hint" id="hint"></p>
+      <div class="row"><button class="btn outline" id="undo" data-act="undo">Deshacer</button><button class="btn outline" id="reset" data-act="reset">Reiniciar</button></div></div>` +
+    quote(Prayers.aveMaria, "Ave María") + quote(Prayers.gloria, "Gloria") +
+    quote(Prayers.jaculatoriaMaria + "\n\n" + Prayers.jaculatoriaJesus, "Jaculatorias");
+}
+
+function renderStep(animate) {
+  const s = P.steps[P.i], st = $("#stage");
+  if (!st) return;
+  $("#p-grp").textContent = P.g.name; $("#p-lbl").textContent = s.label;
+  $("#p-dot").style.background = COLORS[P.g.id];
+  st.innerHTML = `<div class="page${animate ? (P.dir > 0 ? " in-r" : " in-l") : ""}">${stepHtml(s)}</div>`;
+  window.scrollTo(0, 0);
+  syncBar();
+  if (s.type === "decade") { syncDecade(false); $("#ring").addEventListener("click", tapAve); }
+}
+
+function syncBar() {
+  const n = P.steps.length;
+  $("#p-fill").style.width = ((P.i + 1) / n * 100) + "%";
+  $("#p-n").textContent = `${P.i + 1} / ${n}`;
+  $("#p-prev").disabled = P.i === 0;
+  const last = P.i === n - 1;
+  $("#p-nl").textContent = last ? "Finalizar" : "Siguiente";
+  const decs = P.steps.map((s, i) => [s, i]).filter(([s]) => s.type === "decade");
+  $("#p-beads").innerHTML = decs.map(([, i]) => {
+    const c = P.counts[i] || 0; return `<i class="${c >= 10 ? "on" : c > 0 ? "part" : ""}"></i>`;
+  }).join("");
+  const done = P.steps[P.i].type === "decade" && (P.counts[P.i] || 0) >= 10;
+  const nx = $("#p-next");
+  nx.className = "btn " + (done ? "gold shimmer" : "navy");
+}
+
+function syncDecade(popIdx) {
+  const c = P.counts[P.i] || 0, done = c >= 10;
+  $$(".rb").forEach((b, k) => {
+    b.classList.toggle("on", k < c);
+    b.classList.remove("pop");
+    if (popIdx !== false && k === popIdx) { void b.getBoundingClientRect(); b.classList.add("pop"); }
+  });
+  $("#rnum").textContent = done ? "✓" : c;
+  $("#ring").classList.toggle("done", done);
+  const h = $("#hint");
+  h.className = "hint" + (done ? " ok" : "");
+  h.textContent = done ? "¡Decena completada! Reza el Gloria y las Jaculatorias." : "Toca el círculo para contar cada Ave María";
+  $("#undo").disabled = c === 0; $("#reset").disabled = c === 0;
+  syncBar();
+}
+function tapAve() {
+  const c = P.counts[P.i] || 0;
+  if (c >= 10) return;
+  P.counts[P.i] = c + 1;
+  buzz(c + 1 >= 10 ? [30, 40, 70] : 12);
+  syncDecade(c);
+}
+
+function goTo(i, dir) {
+  if (i < 0 || i >= P.steps.length) return;
+  P.dir = dir || (i >= P.i ? 1 : -1); P.i = i; renderStep(true); buzz(8);
+}
+function openMenu() {
+  if ($("#menu")) return closeMenu();
+  const cur = P.i;
+  const html = `<div class="scrim" data-act="menu-close"></div><div class="menu" id="menu"><h4>CAMBIAR MISTERIOS</h4>` +
+    GRUPOS.map((g) => `<button class="mi${g.id === P.g.id ? " cur" : ""}" data-group="${g.id}"><i style="background:${COLORS[g.id]}"></i>
+      <span><b>${esc(g.name)}</b><small>${esc(g.days)}</small></span></button>`).join("") +
+    `<hr><h4>IR A…</h4>` + P.steps.map((s, i) => `<button class="mi${i === cur ? " cur" : ""}" data-goto="${i}"><span><b>${esc(s.label)}</b><small>${esc(s.section)}</small></span></button>`).join("") + `</div>`;
+  $(".view").insertAdjacentHTML("beforeend", html);
+  const c = $(".mi.cur[data-goto]"); if (c) c.scrollIntoView({ block: "center" });
+}
+function closeMenu() { $$("#menu, .scrim").forEach((e) => e.remove()); }
+
+/* ---------- ORACIONES Y LETANÍAS ---------- */
+function viewPrayers() {
+  const S = [
+    ["Oraciones del Rosario", [
+      ["La Señal de la Santa Cruz", null, quote(Prayers.senal)],
+      ["Credo", null, quote(Prayers.credo)],
+      ["Abre, Señor mis labios", null, quote(Prayers.abreSenor) + `<p class="sub">${esc(Prayers.abreInstruccion)}</p>`],
+      ["Padre Nuestro", null, quote(Prayers.padreNuestro)],
+      ["Ave María", null, quote(Prayers.aveMaria)],
+      ["Gloria", null, quote(Prayers.gloria)],
+      ["Jaculatorias", null, quote(Prayers.jaculatoriaMaria) + quote(Prayers.jaculatoriaJesus)]]],
+    ["Oraciones finales", [
+      ["Rezar un Padre Nuestro", null, quote(Prayers.padreNuestro)],
+      ["Por la Fe", "Hija de Dios Padre", quote(Prayers.finalFe)],
+      ["Por la Esperanza", "Madre de Dios Hijo", quote(Prayers.finalEsperanza)],
+      ["Por la Caridad", "Esposa de Dios Espíritu Santo", quote(Prayers.finalCaridad)],
+      ["Templo y Sagrario", null, quote(Prayers.templo)],
+      ["Salve", null, quote(Prayers.salve)]]],
+    ["Letanías", [
+      ["Letanías", "Llamada y respuesta", litany(LETANIAS)],
+      ["Cordero de Dios", null, litany(CORDERO_L)],
+      ["Bajo tu amparo", null, quote(Prayers.bajoTuAmparo) + quote(Prayers.rueganos)]]]
+  ];
+  let n = 0, out = "";
+  S.forEach(([h, es]) => {
+    out += `<div class="sec rise" style="--i:${Math.min(n++, 8)}"><span class="label">${esc(h)}</span></div>`;
+    es.forEach(([t, sub, body]) => { out += xcard(t, sub, body, Math.min(n++, 8)); });
+  });
+  return { html: `<div class="view">${topbar("Oraciones y Letanías")}<div style="padding-top:.6rem">${out}</div></div>` };
+}
+
+/* ---------- GUÍA FAMILIAR ---------- */
+function viewGuide() {
+  const steps = FAMILIA_PASOS.map((p, i) => `<button class="fstep rise" style="--i:${i + 3}" data-fstep>${badge(p.number)}
+    <span class="tx"><span>${esc(p.text)}</span>${p.sub.map((x) => `<span class="s">${esc(x)}</span>`).join("")}</span>
+    <svg class="ck" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></svg></button>`).join("");
+  return { html: `<div class="view">${topbar("Guía y Familia")}<div style="padding-top:.6rem">
+    ${xcard("Meditando el Rosario", "Una manera de meditar sobre la vida de Cristo", MEDITANDO.map((t) => `<p>${esc(t)}</p>`).join(""), 0, true)}
+    <div class="rise" style="--i:1"><span class="label">Cómo rezar el Rosario en familia</span><p class="hint2" style="margin-top:.3rem">Toca cada paso para marcarlo como realizado.</p></div>
+    ${steps}
+    <a class="card gold rise" style="--i:8;display:block" href="#/map"><h3 style="font-size:1.1rem">Diagrama interactivo del Rosario</h3>
+      <p style="margin:.2rem 0 0;color:var(--tx2)">Toca cada zona y descubre qué se reza ahí (14 pasos).</p></a>
+    <div class="card rise" style="--i:9"><p>${esc(Textos.invitacion)}</p><p><b style="font-family:var(--serif);font-size:1.1rem">${esc(Textos.facebook)}</b></p>
+      <div class="gdiv" style="width:100%"></div><p class="italic" style="margin:0">${esc(Textos.lemaPeyton)}</p><p class="by">${esc(Textos.autor)}</p></div>
+    <div class="card gold credits rise" style="--i:10"><span class="label">Créditos</span><div class="gdiv" style="margin-top:.7rem"></div>Aplicación realizada por<b>Enrique Ochoa</b></div>
+  </div></div>` };
+}
+
+/* ---------- MAPA DEL ROSARIO ---------- */
+function mapBeads() {
+  const cx = 50, cy = 60, rx = 38, ry = 52, L = [];
+  for (let k = 0; k < 55; k++) {
+    const th = 2 * Math.PI * k / 55, d = Math.floor(k / 11), w = k % 11;
+    L.push({ zone: w === 0 ? 2 + 2 * d : 3 + 2 * d, x: cx + rx * Math.sin(th), y: cy + ry * Math.cos(th), big: w === 0 });
+  }
+  L.push({ zone: 12, x: cx, y: 117.5, big: true });
+  [122.5, 126.5, 130.5].forEach((y) => L.push({ zone: 13, x: cx, y, big: false }));
+  L.push({ zone: 14, x: cx, y: 136, big: true });
+  return L;
+}
+let mapSel = 1;
+function mapSvg() {
+  const sel = mapSel, gold = "var(--gold)", ac = "var(--ac)", str = "var(--tx2)";
+  let s = `<svg class="mapsvg" viewBox="0 0 100 158" role="img" aria-label="Diagrama del Rosario">
+    <ellipse cx="50" cy="60" rx="38" ry="52" fill="none" stroke="${str}" stroke-opacity=".55" stroke-width=".6"/>
+    <line x1="50" y1="112" x2="50" y2="140" stroke="${str}" stroke-opacity=".55" stroke-width=".6"/>`;
+  const cc = sel === 1 ? gold : ac;
+  if (sel === 1) s += `<circle class="pr" cx="50" cy="147" r="5"/>`;
+  s += `<g stroke="${cc}" stroke-width="2.6" stroke-linecap="round"><line x1="50" y1="140" x2="50" y2="154"/><line x1="45" y1="144" x2="55" y2="144"/></g>`;
+  const beads = mapBeads();
+  beads.forEach((b) => {
+    const on = b.zone === sel, r = b.big ? 2.4 : 1.55;
+    if (on) s += `<circle class="pr" cx="${b.x.toFixed(2)}" cy="${b.y.toFixed(2)}" r="${r}"/>`;
+    s += `<circle cx="${b.x.toFixed(2)}" cy="${b.y.toFixed(2)}" r="${r}" fill="${on ? gold : ac}"${b.big || on ? ` stroke="${on ? ac : gold}" stroke-width=".4"` : ""}/>`;
+  });
+  beads.forEach((b) => { s += `<circle class="hit" data-zone="${b.zone}" cx="${b.x.toFixed(2)}" cy="${b.y.toFixed(2)}" r="2.9"/>`; });
+  s += `<rect class="hit" data-zone="1" x="42" y="139" width="16" height="17"/></svg>`;
+  return s;
+}
+function mapDetail() {
+  const p = MAPA_PASOS[mapSel - 1];
+  return `<div class="card gold" style="animation:fade .4s"><div class="phead">${badge(p.number, true)}<div><span class="label">Paso ${p.number} de 14</span>
+    <h3 style="font-size:1.1rem;margin-top:.15rem">${esc(p.text)}</h3></div></div>${quote(p.p, p.t)}</div>`;
+}
+function viewMap() {
+  mapSel = 1;
+  return {
+    html: `<div class="view">${topbar("Mapa del Rosario")}<div style="padding-top:.6rem">
+      <p class="sub">Toca cualquier cuenta o la cruz para ver qué se reza en cada zona del Rosario.</p>
+      <div class="mapwrap" id="mapwrap">${mapSvg()}</div>
+      <div class="chips" id="chips">${Array.from({ length: 14 }, (_, i) => `<button class="chip${i === 0 ? " on" : ""}" data-zone="${i + 1}">${i + 1}</button>`).join("")}</div>
+      <div id="mapdet">${mapDetail()}</div></div></div>`
+  };
+}
+function selectZone(z) {
+  if (!z || z === mapSel) return;
+  mapSel = z; buzz(8);
+  $("#mapwrap").innerHTML = mapSvg();
+  $$(".chip").forEach((c) => c.classList.toggle("on", +c.dataset.zone === z));
+  const c = $(".chip.on"); if (c) c.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+  $("#mapdet").innerHTML = mapDetail();
+}
+
+/* ---------- enrutador ---------- */
+function route() {
+  closeMenu();
+  const [name, arg] = location.hash.replace(/^#\/?/, "").split("/");
+  const fresh = sessionStorage.getItem("fresh") === "1"; sessionStorage.removeItem("fresh");
+  let v;
+  if (name === "pray") v = viewPray(arg, fresh);
+  else if (name === "prayers") v = viewPrayers();
+  else if (name === "guide") v = viewGuide();
+  else if (name === "map") v = viewMap();
+  else v = viewHome();
+  app.innerHTML = v.html;
+  if (v.mount) v.mount();
+  if (name !== "pray") window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", route);
+
+/* ---------- eventos globales ---------- */
+let navs = 0;
+window.addEventListener("hashchange", () => { navs++; });
+const goBack = () => { if (navs > 0) { navs--; history.back(); } else location.hash = "#/"; };
+document.addEventListener("click", (e) => {
+  const t = e.target;
+  const fresh = t.closest("[data-fresh]"); if (fresh) sessionStorage.setItem("fresh", "1");
+  const zone = t.closest("[data-zone]"); if (zone) return selectZone(+zone.dataset.zone);
+  const fs = t.closest("[data-fstep]"); if (fs) return fs.classList.toggle("done"), buzz(10);
+  const grp = t.closest("[data-group]"); if (grp) { keepIdx = P ? P.i : 0; closeMenu(); location.replace("#/pray/" + grp.dataset.group); if (P && P.g.id === grp.dataset.group) route(); return; }
+  const go = t.closest("[data-goto]"); if (go) { closeMenu(); return goTo(+go.dataset.goto); }
+  const b = t.closest("[data-act]"); if (!b) return;
+  switch (b.dataset.act) {
+    case "fs-": sizeIdx = Math.max(0, sizeIdx - 1); store.set("fs", sizeIdx); applySettings(); break;
+    case "fs+": sizeIdx = Math.min(SIZES.length - 1, sizeIdx + 1); store.set("fs", sizeIdx); applySettings(); break;
+    case "theme": theme = theme === "dark" ? "light" : "dark"; store.set("theme", theme); applySettings(); break;
+    case "back": goBack(); break;
+    case "exit": goBack(); break;
+    case "menu": openMenu(); break;
+    case "menu-close": closeMenu(); break;
+    case "prev": goTo(P.i - 1, -1); break;
+    case "next": if (P.i === P.steps.length - 1) { P = null; location.hash = "#/"; } else goTo(P.i + 1, 1); break;
+    case "undo": if ((P.counts[P.i] || 0) > 0) { P.counts[P.i]--; buzz(8); syncDecade(false); } break;
+    case "reset": P.counts[P.i] = 0; buzz(8); syncDecade(false); break;
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (!P || !$("#stage")) return;
+  if (e.key === "ArrowRight") goTo(P.i + 1, 1);
+  else if (e.key === "ArrowLeft") goTo(P.i - 1, -1);
+  else if (e.key === "Escape") closeMenu();
+});
+
+/* ---------- arranque ---------- */
+applySettings();
+route();
+
+const splash = $("#splash");
+if (splash) {
+  if (sessionStorage.getItem("splash")) splash.remove();
+  else {
+    sessionStorage.setItem("splash", "1");
+    splash.insertAdjacentHTML("afterbegin", stars(40));
+    setTimeout(() => { splash.classList.add("out"); setTimeout(() => splash.remove(), 800); }, 2600);
+  }
+}
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+}
