@@ -1,5 +1,6 @@
-"use strict";
-/* Rezando el Rosario — lógica de la aplicación (Vanilla JS) */
+/* Rezando el Rosario — lógica de la aplicación (Vanilla JS, ES Modules) */
+import { Prayers, Textos, MEDITANDO, KYRIE, INVOCACIONES, CORDERO, GRUPOS, FAMILIA_PASOS, MAPA_PASOS } from "./data-rosario.js";
+import { NAVIDAD_DATA } from "./data-navidad.js";
 
 /* ---------- utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -108,6 +109,7 @@ function viewHome() {
     <div class="grid2 rise" style="--i:5">${groups}</div>
     <div class="sec rise" style="--i:6"><span class="label">Accesos rápidos</span></div>
     <div class="rise" style="--i:7">
+      <a class="qlink xmas" href="#/navidad"><span class="ic">${IC.star}</span><span><b>Navidad, Posadas y Villancicos</b><small>Pedir posada, cancionero y oración para acostar al Niño Dios</small></span></a>
       ${ql("#/guide", "heart", "Cómo rezar en familia", "Meditando el Rosario y 5 pasos para rezar juntos")}
       ${ql("#/prayers", "list", "Oraciones y Letanías", "Todas las oraciones del tríptico")}
       ${ql("#/map", "pin", "Mapa del Rosario", "Toca cada cuenta y descubre qué se reza")}</div>
@@ -355,6 +357,63 @@ function selectZone(z) {
   $("#mapdet").innerHTML = mapDetail();
 }
 
+
+/* ---------- NAVIDAD, POSADAS Y VILLANCICOS ---------- */
+const nl = (s) => esc(s).replace(/\n/g, "<br>");
+const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+function viewNavidad() {
+  const D = NAVIDAD_DATA;
+  const ql = (href, ic, t, s) => `<a class="qlink" href="${href}"><span class="ic">${ic}</span><span><b>${t}</b><small>${s}</small></span></a>`;
+  return { html: `<div class="view">${topbar("Navidad")}
+    <section class="herocard xmas-hero rise" style="--i:0">${stars(26)}${ringDeco(30)}
+      <span class="label">${IC.star} TIEMPO DE NAVIDAD</span><h2>Navidad, Posadas y Villancicos</h2>
+      <p class="meta" style="margin:0">${esc(D.posada.subtitulo)}</p></section>
+    <div class="rise" style="--i:1">
+      ${ql("#/posada", IC.pin, esc(D.posada.titulo), "Peregrinos afuera, caseros adentro")}
+      ${ql("#/villancicos", IC.list, "Cancionero de Villancicos", D.villancicos.length + " villancicos con buscador")}
+      ${ql("#/acostar", IC.heart, esc(D.acostadaNino.titulo), esc(D.acostadaNino.subtitulo))}
+    </div></div>` };
+}
+
+function viewPosada() {
+  const p = NAVIDAD_DATA.posada;
+  const legend = [["afuera", "Afuera (Peregrinos)"], ["adentro", "Adentro (Caseros)"], ["todos", "Todos juntos"]]
+    .map(([r, t]) => `<span class="ptag ${r}">${t}</span>`).join("");
+  const cards = p.estrofas.map((e, i) => `<div class="pos ${esc(e.rol)} rise" style="--i:${Math.min(i + 2, 9)}">
+    <span class="ptag ${esc(e.rol)}">${esc(e.etiqueta)}</span><p>${nl(e.texto)}</p></div>`).join("");
+  return { html: `<div class="view">${topbar("Pedir Posada")}<div style="padding-top:.6rem">
+    <div class="rise" style="--i:0"><h2 style="margin-bottom:.2rem">${esc(p.titulo)}</h2><span class="label">${esc(p.subtitulo)}</span></div>
+    <div class="card rise" style="--i:1;margin-top:.9rem"><p style="margin:0 0 .7rem">${esc(p.instrucciones)}</p><div class="legend">${legend}</div></div>
+    ${cards}</div></div>` };
+}
+
+function songHtml(v) {
+  return v.secciones.map((s) => s.tipo === "coro"
+    ? `<div class="sec-coro"><span class="qlabel">Coro</span><p>${nl(s.texto)}</p></div>`
+    : `<div class="sec-estrofa"><p>${nl(s.texto)}</p></div>`).join("");
+}
+function songList(q) {
+  const nq = norm(q.trim());
+  const list = NAVIDAD_DATA.villancicos.filter((v) => !nq ||
+    norm(v.titulo + " " + v.categoria + " " + v.secciones.map((s) => s.texto).join(" ")).includes(nq));
+  if (!list.length) return `<p class="hint" style="padding:1.5rem 0">No se encontraron villancicos para «${esc(q)}».</p>`;
+  return list.map((v, i) => xcard(v.titulo, v.categoria, songHtml(v), Math.min(i, 8), !!nq)).join("");
+}
+function viewVillancicos() {
+  return { html: `<div class="view">${topbar("Villancicos")}<div style="padding-top:.6rem">
+    <div class="searchbox rise" style="--i:0"><input id="q" type="search" placeholder="Buscar villancico o letra…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Buscar villancico"></div>
+    <div id="songs">${songList("")}</div></div></div>` };
+}
+function viewAcostar() {
+  const a = NAVIDAD_DATA.acostadaNino;
+  return { html: `<div class="view">${topbar("Acostar al Niño Dios")}<div style="padding-top:.6rem">
+    <div class="rise" style="--i:0"><h2 style="margin-bottom:.2rem">${esc(a.titulo)}</h2><span class="label">${esc(a.subtitulo)}</span></div>
+    <div style="margin-top:1rem">${a.pasos.map((t, i) => `<div class="fstep rise" style="--i:${i + 1};cursor:default">${badge(i + 1)}<span class="tx"><span>${esc(t)}</span></span></div>`).join("")}</div>
+    <div class="rise" style="--i:3">${quote(a.oracion, "Oración de Nochebuena")}</div>
+    <div class="card gold rise" style="--i:4"><p class="italic" style="margin:0">${esc(a.notaFinal)}</p></div></div></div>` };
+}
+
 /* ---------- enrutador ---------- */
 function route() {
   closeMenu();
@@ -365,6 +424,10 @@ function route() {
   else if (name === "prayers") v = viewPrayers();
   else if (name === "guide") v = viewGuide();
   else if (name === "map") v = viewMap();
+  else if (name === "navidad") v = viewNavidad();
+  else if (name === "posada") v = viewPosada();
+  else if (name === "villancicos") v = viewVillancicos();
+  else if (name === "acostar") v = viewAcostar();
   else v = viewHome();
   app.innerHTML = v.html;
   if (v.mount) v.mount();
@@ -397,6 +460,9 @@ document.addEventListener("click", (e) => {
     case "undo": if ((P.counts[P.i] || 0) > 0) { P.counts[P.i]--; buzz(8); syncDecade(false); } break;
     case "reset": P.counts[P.i] = 0; buzz(8); syncDecade(false); break;
   }
+});
+document.addEventListener("input", (e) => {
+  if (e.target.id === "q") $("#songs").innerHTML = songList(e.target.value);
 });
 document.addEventListener("keydown", (e) => {
   if (!P || !$("#stage")) return;

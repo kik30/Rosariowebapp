@@ -1,7 +1,7 @@
 /* Service Worker — Cache First. Sube la versión del CACHE cada vez que cambies archivos. */
-const CACHE = "rosario-v1";
+const CACHE = "rosario-v2";
 const ASSETS = [
-  "./", "./index.html", "./styles.css", "./data.js", "./app.js", "./manifest.json",
+  "./", "./index.html", "./styles.css", "./data-rosario.js", "./data-navidad.js", "./app.js", "./manifest.json",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png",
   "./icons/apple-touch-icon.png", "./icons/favicon.svg"
 ];

@@ -1,10 +1,10 @@
 # Rezando el Rosario — PWA
 
-Versión web instalable (PWA) de la app Android. Funciona 100 % sin internet después de la primera visita.
+Versión web instalable (PWA) de la app Android, con sección de Navidad, Posadas y Villancicos. Funciona 100 % sin internet después de la primera visita.
 
 ## Estructura
 ```
-index.html  styles.css  data.js  app.js  manifest.json  sw.js  README.md
+index.html  styles.css  data-rosario.js  data-navidad.js  app.js  manifest.json  sw.js  README.md
 icons/  icon-192.png  icon-512.png  icon-maskable-512.png  apple-touch-icon.png  favicon.svg
 ```
 
@@ -21,4 +21,4 @@ icons/  icon-192.png  icon-512.png  icon-maskable-512.png  apple-touch-icon.png 
 Abre la app una vez con internet; después funciona sin conexión.
 
 ## Actualizar
-Al cambiar cualquier archivo, sube el número de versión en `sw.js` (`const CACHE = "rosario-v2"`) para que los teléfonos descarguen la versión nueva.
+Al cambiar cualquier archivo, sube el número de versión en `sw.js` (`const CACHE = "rosario-v3"`) para que los teléfonos descarguen la versión nueva.
