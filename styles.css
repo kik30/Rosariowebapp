@@ -199,18 +199,13 @@ button:disabled{opacity:.4;cursor:default}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}.rise{opacity:1}}
 
 /* Navidad */
-.qlink.xmas{background:linear-gradient(135deg,#F3E2A4,#E2BC4F);border-color:#C59B27;color:#2B2623}
-.qlink.xmas .ic{background:#2C3A47;color:#E8CF7A;box-shadow:0 0 14px rgba(255,236,160,.8);animation:breathe 2.6s ease-in-out infinite}
-.qlink.xmas small{color:#4a4036}
-[data-theme="dark"] .qlink.xmas{background:linear-gradient(135deg,#5A4A1B,#8A6D1E);border-color:#D4AE3F;color:#FFF6DA}
-[data-theme="dark"] .qlink.xmas small{color:#E8DCB5}
-.xmas-hero{background:linear-gradient(135deg,#5B2A33,#2C3A47 60%,#16202C)}
+[data-theme="dark"] [data-theme="dark"] .xmas-hero{background:linear-gradient(135deg,#5B2A33,#2C3A47 60%,#16202C)}
 .legend{display:flex;flex-wrap:wrap;gap:.4rem}
 .ptag{display:inline-block;padding:.18rem .65rem;border-radius:999px;font-size:.72rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
   color:var(--rc);background:color-mix(in srgb,var(--rc) 15%,transparent)}
-.ptag.afuera,.pos.afuera{--rc:#2F6DB0} .ptag.adentro,.pos.adentro{--rc:#3C7F5B} .ptag.todos,.pos.todos{--rc:#A67F12}
-[data-theme="dark"] .ptag.afuera,[data-theme="dark"] .pos.afuera{--rc:#7DB4EA}
-[data-theme="dark"] .ptag.adentro,[data-theme="dark"] .pos.adentro{--rc:#7CC79E}
+.ptag.afuera,.pos.afuera{--rc:#A67F12} .ptag.adentro,.pos.adentro{--rc:#3F6FA3} .ptag.todos,.pos.todos{--rc:#A67F12}
+[data-theme="dark"] .ptag.afuera,[data-theme="dark"] .pos.afuera{--rc:#E2BC4F}
+[data-theme="dark"] .ptag.adentro,[data-theme="dark"] .pos.adentro{--rc:#A9C4E6}
 [data-theme="dark"] .ptag.todos,[data-theme="dark"] .pos.todos{--rc:#E2BC4F}
 .pos{width:90%;margin-bottom:.8rem;padding:.9rem 1.05rem;border-radius:1.1rem;background:var(--card);border:1px solid var(--bd);box-shadow:var(--sh);line-height:1.6}
 .pos p{margin:.55rem 0 0;font-size:1.05rem}
@@ -223,3 +218,34 @@ button:disabled{opacity:.4;cursor:default}
 .sec-estrofa{padding:.5rem .2rem}.sec-estrofa p,.sec-coro p{margin:0;font-size:1.04rem;line-height:1.7}
 .sec-coro{margin:.4rem 0;padding:.75rem 1rem;background:var(--q);border-left:4px solid var(--gold);border-radius:.3rem .9rem .9rem .3rem}
 .sec-coro p{font-weight:600}
+
+/* Tarjeta destacada de Navidad en Inicio */
+.xmascard{position:relative;overflow:hidden;margin:0 0 1.2rem;padding:1.25rem;border-radius:1.7rem;display:grid;grid-template-columns:auto 1fr;gap:.2rem 1rem;align-items:center;
+  background:linear-gradient(135deg,#F7E9B6,#E6C25A 55%,#C59B27);color:#2B2623;border:1.5px solid #E8CF7A;box-shadow:0 12px 30px rgba(197,155,39,.4)}
+.xmascard>*{position:relative}.xmascard .stars{position:absolute}.xmascard .stars .star{background:#fff}
+.xmascard .xi{width:3.4rem;height:3.4rem;border-radius:50%;background:#2C3A47;color:#F2DD93;display:flex;align-items:center;justify-content:center;box-shadow:0 0 24px rgba(255,248,200,.95);animation:breathe 2.6s ease-in-out infinite}
+.xmascard .xi svg{width:2rem;height:2rem}
+.xmascard .label{color:#6b4f08}.xmascard h3{font-size:1.3rem;margin:.1rem 0 .25rem}
+.xmascard p{margin:0;font-size:.86rem;color:#4a3d1a;line-height:1.35}
+.xmascard .btn{grid-column:1/-1;margin-top:.9rem;width:100%}
+[data-theme="dark"] .xmascard{background:linear-gradient(135deg,#4A3A12,#7A5F1A 60%,#9C7A1E);color:#FFF6DA;border-color:#D4AE3F}
+[data-theme="dark"] .xmascard .label{color:#F2DD93}[data-theme="dark"] .xmascard p{color:#EADFB8}
+.label svg,.btn svg.s{width:1rem;height:1rem}
+.label svg{display:inline-block;vertical-align:-3px;width:1rem;height:1rem;fill:currentColor}
+.btn .belen,.btn>svg{flex:none}
+.xmascard .btn svg{fill:currentColor;stroke:none}
+.qlink.big{padding:1.15rem 1.05rem}.qlink.big .ic{width:3.1rem;height:3.1rem;border-radius:1rem;background:linear-gradient(135deg,#E8CF7A,#C59B27);color:#2B2623}
+.qlink.big b{font-size:1.12rem}
+/* Modo Rosario de Posada */
+.pbanner{display:flex;align-items:center;justify-content:center;gap:.45rem;margin:.2rem auto 0;padding:.3rem .9rem;width:max-content;max-width:100%;border-radius:999px;
+  font-size:.78rem;font-weight:700;letter-spacing:.06em;color:var(--gold);background:color-mix(in srgb,var(--gold) 14%,transparent);border:1px solid color-mix(in srgb,var(--gold) 45%,transparent)}
+.pbanner svg{width:.95rem;height:.95rem;fill:currentColor;stroke:none}
+.posada-go{margin-top:1rem;text-align:center}.posada-go .label svg{fill:currentColor}
+/* Pedir posada interactivo */
+.posbar{display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin:.2rem 0 .8rem}
+.pos{cursor:pointer;position:relative;transition:opacity .35s,box-shadow .3s}
+.pos.done{opacity:.42}.pos.now{box-shadow:0 0 0 2px var(--rc),var(--sh)}
+.pos.todos{background:linear-gradient(135deg,color-mix(in srgb,var(--gold) 22%,var(--card)),var(--card));box-shadow:0 0 0 2px var(--gold),0 10px 30px rgba(197,155,39,.25)}
+.pos.todos.now{box-shadow:0 0 0 3px var(--gold),0 10px 34px rgba(197,155,39,.4)}
+.pstar{display:block;color:var(--gold);margin-bottom:.2rem}.pstar svg{width:1.6rem;height:1.6rem;fill:currentColor;stroke:none}
+.xcard{scroll-margin-top:7rem}
