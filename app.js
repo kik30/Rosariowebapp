@@ -63,6 +63,31 @@ function stars(n) {
   }
   return `<div class="stars" aria-hidden="true">${h}</div>`;
 }
+function garland() {
+  const cols = ["#E8CF7A", "#D9534F", "#5B9BD5", "#5FB878"], n = 16; let h = "";
+  for (let i = 0; i < n; i++) {
+    const x = i / (n - 1), top = 3 + 9 * (1 - Math.pow(2 * x - 1, 2));
+    h += `<i style="--c:${cols[i % 4]};--d:${(i * 0.23).toFixed(2)}s;top:${top.toFixed(1)}px"></i>`;
+  }
+  return `<div class="lights" aria-hidden="true">${h}</div>`;
+}
+let autoSpeed = 0, autoRaf = 0, autoLast = 0, autoAcc = 0;
+const AUTO = [[0, "▶ Desplazar"], [22, "⏸ Lento"], [40, "⏸ Medio"], [65, "⏸ Rápido"]];
+function autoLabel() { const b = $("#autoscroll"); if (b) b.textContent = AUTO.find((x) => x[0] === autoSpeed)[1]; }
+function autoStop() { autoSpeed = 0; cancelAnimationFrame(autoRaf); autoLabel(); }
+function autoStep(t) {
+  if (!autoSpeed) return;
+  if (autoLast) { autoAcc += autoSpeed * (t - autoLast) / 1000; const px = Math.floor(autoAcc); if (px >= 1) { window.scrollBy(0, px); autoAcc -= px; } }
+  autoLast = t;
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) return autoStop();
+  autoRaf = requestAnimationFrame(autoStep);
+}
+function autoCycle() {
+  const i = (AUTO.findIndex((x) => x[0] === autoSpeed) + 1) % AUTO.length;
+  autoSpeed = AUTO[i][0]; autoLabel(); cancelAnimationFrame(autoRaf);
+  if (autoSpeed) { autoLast = 0; autoAcc = 0; autoRaf = requestAnimationFrame(autoStep); }
+}
+["touchstart", "wheel"].forEach((ev) => window.addEventListener(ev, (e) => { if (autoSpeed && !(e.target.closest && e.target.closest("#autoscroll"))) autoStop(); }, { passive: true }));
 function snow(n) {
   let h = "";
   for (let i = 0; i < n; i++) {
@@ -186,9 +211,10 @@ function viewPray(gid, fresh, posada) {
     html: `<div class="view">${posada ? snow(18) : ""}
       <header class="topbar"><button class="ib" data-act="exit" aria-label="Salir">${IC.back}</button>
         <button class="stepmenu" data-act="menu" aria-label="Menú de pasos"><i class="dot" id="p-dot"></i>
-          <span class="sm"><small id="p-grp"></small><b id="p-lbl"></b></span>${IC.chev}</button>${controls()}</header>
+          <span class="sm"><small id="p-grp"></small><b id="p-lbl"></b></span>${IC.chev}</button>${controls()}</header>${posada ? garland() : ""}
       ${posada ? `<div class="pbanner rise">${IC.belen} Modo Rosario de Posada</div>` : ""}
       <main id="stage"></main>
+      <button id="autoscroll" class="autobtn pray" data-act="auto" hidden>▶ Desplazar</button>
       <footer class="pbar"><div class="prog"><i id="p-fill"></i></div><div class="beads5" id="p-beads"></div>
         <div class="nav"><button class="btn outline" id="p-prev" data-act="prev">${IC.back} Anterior</button>
           <span class="n" id="p-n"></span>
@@ -246,6 +272,7 @@ function renderStep(animate) {
         <p style="margin:.4rem 0 .9rem">Ahora que han terminado de rezar, ¡es hora de pedir posada!</p>
         <a class="btn gold shimmer" href="#/posada" style="width:100%">${IC.pin} Pedir Posada</a></div>` : "";
   st.innerHTML = `<div class="page${animate ? (P.dir > 0 ? " in-r" : " in-l") : ""}">${stepHtml(s)}${end}</div>`;
+  autoStop(); const ab = $("#autoscroll"); if (ab) ab.hidden = s.type !== "song";
   window.scrollTo(0, 0);
   syncBar();
   if (s.type === "decade") { syncDecade(false); $("#ring").addEventListener("click", tapAve); }
@@ -279,6 +306,7 @@ function syncDecade(popIdx) {
   const h = $("#hint");
   h.className = "hint" + (done ? " ok" : "");
   h.textContent = done ? "¡Decena completada! Reza el Gloria y las Jaculatorias." : "Toca el círculo para contar cada Ave María";
+  if (popIdx !== false) { const w = document.createElement("i"); w.className = "wave"; $("#ring").appendChild(w); setTimeout(() => w.remove(), 800); }
   if (done && popIdx !== false) burst($("#ring"));
   $("#undo").disabled = c === 0; $("#reset").disabled = c === 0;
   syncBar();
@@ -418,7 +446,7 @@ const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,
 function viewNavidad() {
   const D = NAVIDAD_DATA;
   const big = (href, ic, n, t, s, extra) => `<a class="qlink big" href="${href}"${extra || ""}><span class="ic">${ic}</span><span><b>${n}. ${t}</b><small>${s}</small></span></a>`;
-  return { html: `<div class="view">${snow(22)}${topbar("Rosario Navideño")}
+  return { html: `<div class="view">${snow(22)}${topbar("Rosario Navideño")}${garland()}
     <section class="herocard xmas-hero rise" style="--i:0">${stars(26)}${ringDeco(30)}
       <span class="label">${IC.belen} TIEMPO DE NAVIDAD</span><h2>Rosario Navideño y Posadas</h2>
       <p class="meta" style="margin:0">${esc(D.posada.subtitulo)}</p></section>
@@ -437,7 +465,7 @@ function viewPosada() {
   const cards = p.estrofas.map((e, i) => `<div class="pos ${esc(e.rol)} rise" style="--i:${Math.min(i + 2, 9)}" role="button" tabindex="0">
     ${e.rol === "todos" ? `<span class="pstar">${IC.belen}</span>` : ""}<span class="ptag ${esc(e.rol)}">${esc(e.etiqueta)}</span><p>${nl(e.texto)}</p></div>`).join("");
   return {
-    html: `<div class="view">${snow(22)}${topbar("Pedir Posada")}<div style="padding-top:.6rem">
+    html: `<div class="view">${snow(22)}${topbar("Pedir Posada")}${garland()}<div style="padding-top:.6rem">
     <div class="rise" style="--i:0"><h2 style="margin-bottom:.2rem">${esc(p.titulo)}</h2><span class="label">${esc(p.subtitulo)}</span></div>
     <div class="card rise" style="--i:1;margin-top:.9rem"><p style="margin:0 0 .7rem">${esc(p.instrucciones)}</p><div class="legend">${legend}</div></div>
     <div class="posbar rise" style="--i:2"><span class="hint2" style="margin:0">Toca cada estrofa al cantarla.</span><button class="btn outline" data-act="pos-reset" style="padding:.4rem .9rem;font-size:.82rem">Reiniciar</button></div>
@@ -450,7 +478,7 @@ function syncPos(scroll) {
   $$(".pos").forEach((c) => { c.classList.remove("now"); if (!now && !c.classList.contains("done")) now = c; });
   if (now) { now.classList.add("now"); if (scroll) now.scrollIntoView({ block: "center", behavior: "smooth" }); }
 }
-function togglePos(c) { c.classList.toggle("done"); buzz(8); syncPos(c.classList.contains("done")); }
+function togglePos(c) { c.classList.toggle("done"); buzz(8); if (c.classList.contains("done")) burst(c); syncPos(c.classList.contains("done")); }
 
 /* ---------- VILLANCICOS PROPIOS (se guardan en el dispositivo) ---------- */
 const loadCustom = () => { try { return JSON.parse(store.get("songs-custom", "{}")) || {}; } catch (e) { return {}; } };
@@ -534,10 +562,11 @@ function songList(q, openId) {
 }
 function viewVillancicos(openId) {
   return {
-    html: `<div class="view">${snow(22)}${topbar("Villancicos")}<div style="padding-top:.6rem">
+    html: `<div class="view">${snow(22)}${topbar("Villancicos")}${garland()}<div style="padding-top:.6rem">
     <div class="searchbox rise" style="--i:0"><input id="q" type="search" placeholder="Buscar villancico o letra…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Buscar villancico"></div>
     <button class="btn outline rise" style="--i:1;width:100%;margin-bottom:.9rem" data-act="song-add">＋ Agregar villancico</button>
-    <div id="songs">${songList("", openId)}</div></div></div>`,
+    <div id="songs">${songList("", openId)}</div></div>
+    <button id="autoscroll" class="autobtn" data-act="auto">▶ Desplazar</button></div>`,
     mount() {
       const o = $("details[open][data-id]");
       if (o && openId) setTimeout(() => o.scrollIntoView({ block: "start", behavior: "smooth" }), 400);
@@ -547,7 +576,7 @@ function viewVillancicos(openId) {
 function viewAcostar() {
   const a = NAVIDAD_DATA.acostadaNino;
   const rorro = allSongs().find((v) => v.id === "a-la-rorro-nino");
-  return { html: `<div class="view">${snow(22)}${topbar("Acostar al Niño Dios")}<div style="padding-top:.6rem">
+  return { html: `<div class="view">${snow(22)}${topbar("Acostar al Niño Dios")}${garland()}<div style="padding-top:.6rem">
     <div class="rise" style="--i:0"><h2 style="margin-bottom:.2rem">${esc(a.titulo)}</h2><span class="label">${esc(a.subtitulo)}</span></div>
     <div style="margin-top:1rem">${a.pasos.map((t, i) => `<div class="fstep rise" style="--i:${i + 1};cursor:default">${badge(i + 1)}<span class="tx"><span>${esc(t)}</span></span></div>`).join("")}</div>
     <div class="rise" style="--i:3">${quote(a.oracion, "Oración de Nochebuena")}</div>
@@ -558,7 +587,7 @@ function viewAcostar() {
 
 /* ---------- enrutador ---------- */
 function route() {
-  closeMenu(); closeSheet();
+  closeMenu(); closeSheet(); autoStop();
   const [name, arg] = location.hash.replace(/^#\/?/, "").split("/");
   const fresh = sessionStorage.getItem("fresh") === "1"; sessionStorage.removeItem("fresh");
   let v;
@@ -601,6 +630,7 @@ document.addEventListener("click", (e) => {
     case "theme": theme = theme === "dark" ? "light" : "dark"; store.set("theme", theme); applySettings(); break;
     case "back": goBack(); break;
     case "exit": goBack(); break;
+    case "auto": autoCycle(); break;
     case "song-add": openSheet(null); break;
     case "song-edit": openSheet(b.dataset.id); break;
     case "song-save": saveSheet(); break;
@@ -619,7 +649,7 @@ document.addEventListener("click", (e) => {
 document.addEventListener("change", (e) => {
   if (e.target.id !== "songsel" || !P) return;
   const s = P.steps[P.i]; if (s.type !== "song") return;
-  P.songs[s.n] = e.target.value;
+  autoStop(); P.songs[s.n] = e.target.value;
   $("#songbody").innerHTML = songHtml(songFor(s.n)); $("#p-lbl").textContent = stepLabel(s); buzz(8);
 });
 document.addEventListener("input", (e) => {

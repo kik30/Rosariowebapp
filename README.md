@@ -21,4 +21,4 @@ icons/  icon-192.png  icon-512.png  icon-maskable-512.png  apple-touch-icon.png 
 Abre la app una vez con internet; después funciona sin conexión.
 
 ## Actualizar
-Al cambiar cualquier archivo, sube el número de versión en `sw.js` (`const CACHE_NAME = "rosario-pwa-v7"`) para que los teléfonos descarguen la versión nueva.
+Al cambiar cualquier archivo, sube el número de versión en `sw.js` (`const CACHE_NAME = "rosario-pwa-v8"`) para que los teléfonos descarguen la versión nueva.

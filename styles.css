@@ -299,3 +299,21 @@ button:disabled{opacity:.4;cursor:default}
 .toast{position:fixed;z-index:90;left:50%;bottom:calc(1.5rem + var(--sab));transform:translateX(-50%);max-width:90vw;padding:.7rem 1.2rem;border-radius:999px;background:var(--ac);color:var(--onac);
   font-weight:600;font-size:.9rem;box-shadow:0 10px 30px rgba(0,0,0,.3);animation:rise .35s both;transition:opacity .45s}
 .toast.out{opacity:0}
+
+/* ====== Animación extra ====== */
+.lights{position:relative;display:flex;justify-content:space-between;align-items:flex-start;height:32px;padding:0 .5rem;margin:0 0 .3rem}
+.lights::before{content:"";position:absolute;left:0;right:0;top:-6px;height:20px;border-bottom:2px solid color-mix(in srgb,var(--tx2) 50%,transparent);border-radius:0 0 50% 50%/0 0 100% 100%}
+.lights i{position:relative;display:block;width:9px;height:13px;border-radius:50% 50% 50% 50%/35% 35% 65% 65%;background:var(--c);box-shadow:0 0 10px 2px var(--c);animation:bulb 1.9s ease-in-out infinite;animation-delay:var(--d)}
+@keyframes bulb{0%,100%{opacity:.3;transform:scale(.88)}50%{opacity:1;transform:scale(1.1)}}
+.xmascard::after,.xmas-hero::after{content:"";position:absolute;top:18%;left:-30%;width:90px;height:2px;border-radius:2px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,#fff);transform:rotate(24deg);opacity:0;animation:shoot 7s ease-in 1.5s infinite}
+@keyframes shoot{0%{transform:translate(0,0) rotate(24deg);opacity:0}4%{opacity:1}22%{transform:translate(520px,230px) rotate(24deg);opacity:0}100%{opacity:0}}
+.wave{position:absolute;inset:6%;border-radius:50%;border:3px solid var(--gold2);pointer-events:none;animation:waveout .75s ease-out forwards}
+@keyframes waveout{from{transform:scale(.55);opacity:.9}to{transform:scale(1.18);opacity:0}}
+.center h1{background:linear-gradient(100deg,var(--tx) 38%,var(--gold) 50%,var(--tx) 62%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;animation:shine 7s ease-in-out infinite}
+@keyframes shine{0%,55%{background-position:120% 0}100%{background-position:-60% 0}}
+.prog i{position:relative;overflow:hidden}
+.prog i::after{content:"";position:absolute;inset:0;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.65),transparent);animation:sweep 2.4s infinite}
+.autobtn{position:fixed;z-index:26;right:1rem;bottom:calc(1.1rem + var(--sab));padding:.65rem 1.1rem;border-radius:999px;font-weight:700;font-size:.88rem;
+  background:var(--ac);color:var(--onac);box-shadow:0 8px 24px rgba(0,0,0,.3);animation:rise .5s both;transition:transform .15s}
+.autobtn:active{transform:scale(.92)}.autobtn.pray{bottom:calc(10rem + var(--sab))}.autobtn[hidden]{display:none}
