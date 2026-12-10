@@ -249,3 +249,37 @@ button:disabled{opacity:.4;cursor:default}
 .pos.todos.now{box-shadow:0 0 0 3px var(--gold),0 10px 34px rgba(197,155,39,.4)}
 .pstar{display:block;color:var(--gold);margin-bottom:.2rem}.pstar svg{width:1.6rem;height:1.6rem;fill:currentColor;stroke:none}
 .xcard{scroll-margin-top:7rem}
+
+/* ====== Más animación ====== */
+.view{position:relative;z-index:0;animation:viewin .5s ease}
+@keyframes viewin{from{opacity:0}to{opacity:1}}
+.rise.reveal{animation:none;opacity:0;transform:translateY(20px)}
+.rise.revealed{animation:rise .6s cubic-bezier(.2,.7,.2,1) forwards;animation-delay:0s}
+.snow{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:-1}
+.snow i{position:absolute;top:-12px;border-radius:50%;background:var(--gold);opacity:0;animation:fall linear infinite}
+[data-theme="dark"] .snow i{background:#F4EDE0}
+@keyframes fall{0%{transform:translate3d(0,-5vh,0);opacity:0}12%{opacity:.6}88%{opacity:.4}100%{transform:translate3d(var(--sx,20px),108vh,0);opacity:0}}
+.ripple{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:rgba(255,255,255,.55);pointer-events:none;animation:rip .65s ease-out forwards}
+@keyframes rip{to{transform:scale(22);opacity:0}}
+.ring{position:relative}
+.spark{position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3px 0 0 -3px;border-radius:50%;background:var(--gold2);box-shadow:0 0 8px var(--gold);pointer-events:none;animation:spark .95s cubic-bezier(.1,.7,.3,1) forwards}
+@keyframes spark{to{transform:translate(var(--dx),var(--dy)) scale(.2);opacity:0}}
+@keyframes glowpulse{0%,100%{box-shadow:0 0 0 2px var(--rc),0 0 0 rgba(0,0,0,0)}50%{box-shadow:0 0 0 3px var(--rc),0 0 22px color-mix(in srgb,var(--rc) 55%,transparent)}}
+.pos.now{animation:glowpulse 2s ease-in-out infinite}.pos:active{transform:scale(.98)}
+@keyframes ringpulse{0%{transform:scale(1);opacity:.7}100%{transform:scale(1.9);opacity:0}}
+.xmascard .xi{position:relative}.xmascard .xi::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid #F2DD93;animation:ringpulse 2.4s ease-out infinite}
+.xmascard .xi svg{animation:spin 24s linear infinite}
+.xmascard{animation:rise .6s both,floaty 6s ease-in-out 1s infinite}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.xbody>*{animation:rise .5s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:calc(var(--k,0)*70ms)}
+.sec-coro{transition:transform .25s}.sec-coro:active{transform:scale(.985)}
+.qlink,.gcard,.xcard,.fstep{transition:transform .2s,box-shadow .25s,border-color .3s}
+@media (hover:hover){.qlink:hover,.gcard:hover{transform:translateY(-3px);box-shadow:0 12px 30px rgba(44,58,71,.18)}}
+.hero-img img{animation:breathe 3.4s ease-in-out infinite,floaty 7s ease-in-out infinite}
+.beads5 i{transition:background .3s,box-shadow .3s,transform .3s}.beads5 i.on{transform:scale(1.35)}
+.stepmenu .dot{animation:glow 2.4s ease-in-out infinite}
+.songpick{display:flex;align-items:center;gap:.7rem;margin:0 0 1rem}
+.songpick label{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);font-weight:700}
+.songpick select{flex:1;min-width:0;font:inherit;color:var(--tx);background:var(--card);border:1.5px solid var(--bd);border-radius:999px;padding:.6rem 1rem;outline:0}
+.songpick select:focus{border-color:var(--gold)}
+.songbody{padding-bottom:.5rem}

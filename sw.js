@@ -1,8 +1,8 @@
 /* Service Worker — Cache First (con actualización en segundo plano).
    IMPORTANTE: sube el número de CACHE_NAME cada vez que cambies archivos. */
-const CACHE_NAME = "rosario-pwa-v4";
+const CACHE_NAME = "rosario-pwa-v5";
 const ASSETS = [
-  "./", "./index.html", "./styles.css", "./app.js", "./data-rosario.js", "./data-navidad.js", "./manifest.json",
+  "./", "./index.html", "./styles.css", "./app.js", "./data-rosario.js", "./data-navidad.js", "./villancicos-extra.js", "./manifest.json",
   "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png",
   "./icons/apple-touch-icon.png", "./icons/favicon.svg"
 ];

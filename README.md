@@ -4,7 +4,7 @@ Versión web instalable (PWA) de la app Android, con sección de Navidad, Posada
 
 ## Estructura
 ```
-index.html  styles.css  data-rosario.js  data-navidad.js  app.js  manifest.json  sw.js  README.md
+index.html  styles.css  data-rosario.js  data-navidad.js  villancicos-extra.js  app.js  manifest.json  sw.js  README.md
 icons/  icon-192.png  icon-512.png  icon-maskable-512.png  apple-touch-icon.png  favicon.svg
 ```
 
@@ -21,4 +21,4 @@ icons/  icon-192.png  icon-512.png  icon-maskable-512.png  apple-touch-icon.png 
 Abre la app una vez con internet; después funciona sin conexión.
 
 ## Actualizar
-Al cambiar cualquier archivo, sube el número de versión en `sw.js` (`const CACHE_NAME = "rosario-pwa-v5"`) para que los teléfonos descarguen la versión nueva.
+Al cambiar cualquier archivo, sube el número de versión en `sw.js` (`const CACHE_NAME = "rosario-pwa-v6"`) para que los teléfonos descarguen la versión nueva.

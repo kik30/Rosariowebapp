@@ -1,6 +1,10 @@
 /* Rezando el Rosario — lógica de la aplicación (Vanilla JS, ES Modules) */
 import { Prayers, Textos, MEDITANDO, KYRIE, INVOCACIONES, CORDERO, GRUPOS, FAMILIA_PASOS, MAPA_PASOS } from "./data-rosario.js";
 import { NAVIDAD_DATA } from "./data-navidad.js";
+import { VILLANCICOS_EXTRA } from "./villancicos-extra.js";
+const ALL_SONGS = [...NAVIDAD_DATA.villancicos, ...VILLANCICOS_EXTRA];
+const singable = () => ALL_SONGS.filter((v) => v.secciones && v.secciones.length);
+const DEFAULT_SONGS = ["campana-sobre-campana", "los-peces-en-el-rio", "noche-de-paz", "venid-fieles-todos", "a-la-rorro-nino"];
 
 /* ---------- utilidades ---------- */
 const $ = (s, r = document) => r.querySelector(s);
@@ -58,6 +62,30 @@ function stars(n) {
     h += `<i class="star" style="left:${x}%;top:${y}%;width:${s}px;height:${s}px;animation-delay:${d}s"></i>`;
   }
   return `<div class="stars" aria-hidden="true">${h}</div>`;
+}
+function snow(n) {
+  let h = "";
+  for (let i = 0; i < n; i++) {
+    const x = (i * 47.3 + 9) % 100, s = 3 + (i % 4) * 1.3, d = 9 + (i * 1.7) % 9, dl = -((i * 2.3) % d), sx = ((i % 5) - 2) * 18;
+    h += `<i style="left:${x}%;width:${s}px;height:${s}px;animation-duration:${d}s;animation-delay:${dl}s;--sx:${sx}px"></i>`;
+  }
+  return `<div class="snow" aria-hidden="true">${h}</div>`;
+}
+function burst(el) {
+  if (!el) return;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2, r = 70 + (i % 3) * 22, sp = document.createElement("i");
+    sp.className = "spark";
+    sp.style.setProperty("--dx", Math.cos(a) * r + "px"); sp.style.setProperty("--dy", Math.sin(a) * r + "px");
+    el.appendChild(sp); setTimeout(() => sp.remove(), 1000);
+  }
+}
+function setupReveal() {
+  if (!("IntersectionObserver" in window)) return;
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    if (e.isIntersecting) { e.target.classList.remove("reveal"); e.target.classList.add("revealed"); io.unobserve(e.target); }
+  }), { threshold: 0.08 });
+  $$(".rise").forEach((el) => { if (el.getBoundingClientRect().top > innerHeight) { el.classList.add("reveal"); io.observe(el); } });
 }
 function ringDeco(n) {
   let c = "";
@@ -124,7 +152,7 @@ function viewHome() {
 
 /* ---------- REZAR PASO A PASO ---------- */
 let P = null, keepIdx = 0;
-function buildSteps(g) {
+function buildSteps(g, posada) {
   const T = (badge, label, section, title, instr, text) => ({ type: "text", badge, label, section, title, instr, text });
   const s = [
     T("1", "Señal de la Santa Cruz", "Inicio", "La Señal de la Santa Cruz", "Haz la señal de la cruz.", Prayers.senal),
@@ -134,6 +162,7 @@ function buildSteps(g) {
   g.mysteries.forEach((m) => {
     s.push({ type: "mystery", badge: String(2 * m.number), label: `${m.number}. ${m.title}`, section: `Misterio ${m.number} de 5 · Anuncio`, m, g });
     s.push({ type: "decade", badge: String(2 * m.number + 1), label: `Decena ${m.number}: 10 Ave Marías`, section: `Misterio ${m.number} de 5 · Decena`, m });
+    if (posada) s.push({ type: "song", n: m.number, badge: "♪", label: "Canto", section: `Canto después del misterio ${m.number}` });
   });
   s.push(
     T("12", "Padre Nuestro", "Oraciones finales", "Padre Nuestro", "Rezar un Padre Nuestro.", Prayers.padreNuestro),
@@ -151,10 +180,10 @@ function buildSteps(g) {
 
 function viewPray(gid, fresh, posada) {
   const g = GRUPOS.find((x) => x.id === gid) || GRUPOS[0];
-  if (fresh || !P || P.g.id !== g.id || !!P.posada !== !!posada) { P = { g, steps: buildSteps(g), i: Math.min(keepIdx, 99), counts: {}, dir: 1, posada: !!posada }; P.i = Math.min(keepIdx, P.steps.length - 1); }
+  if (fresh || !P || P.g.id !== g.id || !!P.posada !== !!posada) { P = { g, steps: buildSteps(g, posada), i: Math.min(keepIdx, 99), counts: {}, dir: 1, posada: !!posada, songs: {} }; P.i = Math.min(keepIdx, P.steps.length - 1); }
   keepIdx = 0;
   return {
-    html: `<div class="view">
+    html: `<div class="view">${posada ? snow(18) : ""}
       <header class="topbar"><button class="ib" data-act="exit" aria-label="Salir">${IC.back}</button>
         <button class="stepmenu" data-act="menu" aria-label="Menú de pasos"><i class="dot" id="p-dot"></i>
           <span class="sm"><small id="p-grp"></small><b id="p-lbl"></b></span>${IC.chev}</button>${controls()}</header>
@@ -169,7 +198,20 @@ function viewPray(gid, fresh, posada) {
   };
 }
 
+function songFor(n) {
+  const id = P.songs[n] || DEFAULT_SONGS[n - 1];
+  return ALL_SONGS.find((v) => v.id === id) || singable()[0];
+}
+const stepLabel = (s) => (s.type === "song" ? "♪ " + songFor(s.n).titulo : s.label);
+
 function stepHtml(s) {
+  if (s.type === "song") {
+    const v = songFor(s.n);
+    return pageHead("♪", s.section, "Hora de cantar", "Canten un villancico antes de seguir con el siguiente misterio.") +
+      `<div class="songpick"><label for="songsel">Villancico</label><select id="songsel">${singable().map((x) =>
+        `<option value="${esc(x.id)}"${x.id === v.id ? " selected" : ""}>${esc(x.titulo)}</option>`).join("")}</select></div>
+       <div id="songbody" class="songbody">${songHtml(v)}</div>`;
+  }
   if (s.type === "text") return pageHead(s.badge, s.section, s.title, s.instr) + quote(s.text);
   if (s.type === "litany") return pageHead(s.badge, s.section, s.title, s.instr) + litany(s.lines);
   if (s.type === "mystery") {
@@ -197,7 +239,7 @@ function stepHtml(s) {
 function renderStep(animate) {
   const s = P.steps[P.i], st = $("#stage");
   if (!st) return;
-  $("#p-grp").textContent = P.g.name; $("#p-lbl").textContent = s.label;
+  $("#p-grp").textContent = P.g.name; $("#p-lbl").textContent = stepLabel(s);
   $("#p-dot").style.background = COLORS[P.g.id];
   const end = P.posada && P.i === P.steps.length - 1
     ? `<div class="card gold posada-go"><span class="label">${IC.belen} Rosario de Posada concluido</span>
@@ -237,6 +279,7 @@ function syncDecade(popIdx) {
   const h = $("#hint");
   h.className = "hint" + (done ? " ok" : "");
   h.textContent = done ? "¡Decena completada! Reza el Gloria y las Jaculatorias." : "Toca el círculo para contar cada Ave María";
+  if (done && popIdx !== false) burst($("#ring"));
   $("#undo").disabled = c === 0; $("#reset").disabled = c === 0;
   syncBar();
 }
@@ -258,7 +301,7 @@ function openMenu() {
   const groupsHtml = P.posada ? "" : `<h4>CAMBIAR MISTERIOS</h4>` + GRUPOS.map((g) => `<button class="mi${g.id === P.g.id ? " cur" : ""}" data-group="${g.id}"><i style="background:${COLORS[g.id]}"></i>
       <span><b>${esc(g.name)}</b><small>${esc(g.days)}</small></span></button>`).join("") + `<hr>`;
   const html = `<div class="scrim" data-act="menu-close"></div><div class="menu" id="menu">${groupsHtml}<h4>IR A…</h4>` +
-    P.steps.map((s, i) => `<button class="mi${i === cur ? " cur" : ""}" data-goto="${i}"><span><b>${esc(s.label)}</b><small>${esc(s.section)}</small></span></button>`).join("") + `</div>`;
+    P.steps.map((s, i) => `<button class="mi${i === cur ? " cur" : ""}" data-goto="${i}"><span><b>${esc(stepLabel(s))}</b><small>${esc(s.section)}</small></span></button>`).join("") + `</div>`;
   $(".view").insertAdjacentHTML("beforeend", html);
   const c = $(".mi.cur[data-goto]"); if (c) c.scrollIntoView({ block: "center" });
 }
@@ -375,14 +418,14 @@ const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,
 function viewNavidad() {
   const D = NAVIDAD_DATA;
   const big = (href, ic, n, t, s, extra) => `<a class="qlink big" href="${href}"${extra || ""}><span class="ic">${ic}</span><span><b>${n}. ${t}</b><small>${s}</small></span></a>`;
-  return { html: `<div class="view">${topbar("Rosario Navideño")}
+  return { html: `<div class="view">${snow(22)}${topbar("Rosario Navideño")}
     <section class="herocard xmas-hero rise" style="--i:0">${stars(26)}${ringDeco(30)}
       <span class="label">${IC.belen} TIEMPO DE NAVIDAD</span><h2>Rosario Navideño y Posadas</h2>
       <p class="meta" style="margin:0">${esc(D.posada.subtitulo)}</p></section>
     <div class="rise" style="--i:1">
-      ${big("#/rosario-posada", IC.play, 1, "Rezar Rosario Navideño", "Especial de Posadas · Misterios Gozosos paso a paso", " data-fresh")}
+      ${big("#/rosario-posada", IC.play, 1, "Rezar Rosario Navideño", "Misterios Gozosos con un villancico entre cada misterio", " data-fresh")}
       ${big("#/posada", IC.pin, 2, "Pedir Posada", "Peregrinos afuera, caseros adentro")}
-      ${big("#/villancicos", IC.note, 3, "Cancionero de Villancicos", D.villancicos.length + " villancicos con buscador")}
+      ${big("#/villancicos", IC.note, 3, "Cancionero de Villancicos", ALL_SONGS.length + " villancicos con buscador")}
       ${big("#/acostar", IC.heart, 4, "Acostar al Niño Dios", esc(D.acostadaNino.subtitulo))}
     </div></div>` };
 }
@@ -394,7 +437,7 @@ function viewPosada() {
   const cards = p.estrofas.map((e, i) => `<div class="pos ${esc(e.rol)} rise" style="--i:${Math.min(i + 2, 9)}" role="button" tabindex="0">
     ${e.rol === "todos" ? `<span class="pstar">${IC.belen}</span>` : ""}<span class="ptag ${esc(e.rol)}">${esc(e.etiqueta)}</span><p>${nl(e.texto)}</p></div>`).join("");
   return {
-    html: `<div class="view">${topbar("Pedir Posada")}<div style="padding-top:.6rem">
+    html: `<div class="view">${snow(22)}${topbar("Pedir Posada")}<div style="padding-top:.6rem">
     <div class="rise" style="--i:0"><h2 style="margin-bottom:.2rem">${esc(p.titulo)}</h2><span class="label">${esc(p.subtitulo)}</span></div>
     <div class="card rise" style="--i:1;margin-top:.9rem"><p style="margin:0 0 .7rem">${esc(p.instrucciones)}</p><div class="legend">${legend}</div></div>
     <div class="posbar rise" style="--i:2"><span class="hint2" style="margin:0">Toca cada estrofa al cantarla.</span><button class="btn outline" data-act="pos-reset" style="padding:.4rem .9rem;font-size:.82rem">Reiniciar</button></div>
@@ -410,13 +453,15 @@ function syncPos(scroll) {
 function togglePos(c) { c.classList.toggle("done"); buzz(8); syncPos(c.classList.contains("done")); }
 
 function songHtml(v) {
-  return v.secciones.map((s) => s.tipo === "coro"
-    ? `<div class="sec-coro"><span class="qlabel">Coro</span><p>${nl(s.texto)}</p></div>`
-    : `<div class="sec-estrofa"><p>${nl(s.texto)}</p></div>`).join("");
+  if (!v.secciones || !v.secciones.length)
+    return `<div class="sec-estrofa"><p class="hint" style="text-align:left">Letra pendiente. Agrégala en <b>villancicos-extra.js</b>.</p></div>`;
+  return v.secciones.map((s, k) => s.tipo === "coro"
+    ? `<div class="sec-coro" style="--k:${k}"><span class="qlabel">Coro</span><p>${nl(s.texto)}</p></div>`
+    : `<div class="sec-estrofa" style="--k:${k}"><p>${nl(s.texto)}</p></div>`).join("");
 }
 function songList(q, openId) {
   const nq = norm(q.trim());
-  const list = NAVIDAD_DATA.villancicos.filter((v) => !nq ||
+  const list = ALL_SONGS.filter((v) => !nq ||
     norm(v.titulo + " " + v.categoria + " " + v.secciones.map((s) => s.texto).join(" ")).includes(nq));
   if (!list.length) return `<p class="hint" style="padding:1.5rem 0">No se encontraron villancicos para «${esc(q)}».</p>`;
   return list.map((v, i) => `<details class="xcard rise" style="--i:${Math.min(i, 8)}" data-id="${esc(v.id)}"${(nq || v.id === openId) ? " open" : ""}>
@@ -424,7 +469,7 @@ function songList(q, openId) {
 }
 function viewVillancicos(openId) {
   return {
-    html: `<div class="view">${topbar("Villancicos")}<div style="padding-top:.6rem">
+    html: `<div class="view">${snow(22)}${topbar("Villancicos")}<div style="padding-top:.6rem">
     <div class="searchbox rise" style="--i:0"><input id="q" type="search" placeholder="Buscar villancico o letra…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Buscar villancico"></div>
     <div id="songs">${songList("", openId)}</div></div></div>`,
     mount() {
@@ -435,8 +480,8 @@ function viewVillancicos(openId) {
 }
 function viewAcostar() {
   const a = NAVIDAD_DATA.acostadaNino;
-  const rorro = NAVIDAD_DATA.villancicos.find((v) => v.id === "a-la-rorro-nino");
-  return { html: `<div class="view">${topbar("Acostar al Niño Dios")}<div style="padding-top:.6rem">
+  const rorro = ALL_SONGS.find((v) => v.id === "a-la-rorro-nino");
+  return { html: `<div class="view">${snow(22)}${topbar("Acostar al Niño Dios")}<div style="padding-top:.6rem">
     <div class="rise" style="--i:0"><h2 style="margin-bottom:.2rem">${esc(a.titulo)}</h2><span class="label">${esc(a.subtitulo)}</span></div>
     <div style="margin-top:1rem">${a.pasos.map((t, i) => `<div class="fstep rise" style="--i:${i + 1};cursor:default">${badge(i + 1)}<span class="tx"><span>${esc(t)}</span></span></div>`).join("")}</div>
     <div class="rise" style="--i:3">${quote(a.oracion, "Oración de Nochebuena")}</div>
@@ -463,6 +508,7 @@ function route() {
   else v = viewHome();
   app.innerHTML = v.html;
   if (v.mount) v.mount();
+  setupReveal();
   if (name !== "pray" && name !== "rosario-posada" && !(name === "villancicos" && arg)) window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", route);
@@ -473,6 +519,9 @@ window.addEventListener("hashchange", () => { navs++; });
 const goBack = () => { if (navs > 0) { navs--; history.back(); } else location.hash = "#/"; };
 document.addEventListener("click", (e) => {
   const t = e.target;
+  const rb = t.closest(".btn");
+  if (rb) { const r = rb.getBoundingClientRect(), sp = document.createElement("span"); sp.className = "ripple";
+    sp.style.left = (e.clientX - r.left) + "px"; sp.style.top = (e.clientY - r.top) + "px"; rb.appendChild(sp); setTimeout(() => sp.remove(), 650); }
   const fresh = t.closest("[data-fresh]"); if (fresh) sessionStorage.setItem("fresh", "1");
   const zone = t.closest("[data-zone]"); if (zone) return selectZone(+zone.dataset.zone);
   const ps = t.closest(".pos"); if (ps) return togglePos(ps);
@@ -495,11 +544,17 @@ document.addEventListener("click", (e) => {
     case "reset": P.counts[P.i] = 0; buzz(8); syncDecade(false); break;
   }
 });
+document.addEventListener("change", (e) => {
+  if (e.target.id !== "songsel" || !P) return;
+  const s = P.steps[P.i]; if (s.type !== "song") return;
+  P.songs[s.n] = e.target.value;
+  $("#songbody").innerHTML = songHtml(songFor(s.n)); $("#p-lbl").textContent = stepLabel(s); buzz(8);
+});
 document.addEventListener("input", (e) => {
   if (e.target.id === "q") $("#songs").innerHTML = songList(e.target.value);
 });
 document.addEventListener("keydown", (e) => {
-  if (!P || !$("#stage")) return;
+  if (!P || !$("#stage") || ["SELECT", "INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
   if (e.key === "ArrowRight") goTo(P.i + 1, 1);
   else if (e.key === "ArrowLeft") goTo(P.i - 1, -1);
   else if (e.key === "Escape") closeMenu();
