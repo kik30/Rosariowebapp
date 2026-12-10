@@ -2,8 +2,8 @@
 import { Prayers, Textos, MEDITANDO, KYRIE, INVOCACIONES, CORDERO, GRUPOS, FAMILIA_PASOS, MAPA_PASOS } from "./data-rosario.js";
 import { NAVIDAD_DATA } from "./data-navidad.js";
 import { VILLANCICOS_EXTRA } from "./villancicos-extra.js";
-const ALL_SONGS = [...NAVIDAD_DATA.villancicos, ...VILLANCICOS_EXTRA];
-const singable = () => ALL_SONGS.filter((v) => v.secciones && v.secciones.length);
+const BASE_SONGS = [...NAVIDAD_DATA.villancicos, ...VILLANCICOS_EXTRA];
+const singable = () => allSongs().filter((v) => v.secciones && v.secciones.length);
 const DEFAULT_SONGS = ["campana-sobre-campana", "los-peces-en-el-rio", "noche-de-paz", "venid-fieles-todos", "a-la-rorro-nino"];
 
 /* ---------- utilidades ---------- */
@@ -200,7 +200,7 @@ function viewPray(gid, fresh, posada) {
 
 function songFor(n) {
   const id = P.songs[n] || DEFAULT_SONGS[n - 1];
-  return ALL_SONGS.find((v) => v.id === id) || singable()[0];
+  return allSongs().find((v) => v.id === id) || singable()[0];
 }
 const stepLabel = (s) => (s.type === "song" ? "♪ " + songFor(s.n).titulo : s.label);
 
@@ -425,7 +425,7 @@ function viewNavidad() {
     <div class="rise" style="--i:1">
       ${big("#/rosario-posada", IC.play, 1, "Rezar Rosario Navideño", "Misterios Gozosos con un villancico entre cada misterio", " data-fresh")}
       ${big("#/posada", IC.pin, 2, "Pedir Posada", "Peregrinos afuera, caseros adentro")}
-      ${big("#/villancicos", IC.note, 3, "Cancionero de Villancicos", ALL_SONGS.length + " villancicos con buscador")}
+      ${big("#/villancicos", IC.note, 3, "Cancionero de Villancicos", allSongs().length + " villancicos con buscador")}
       ${big("#/acostar", IC.heart, 4, "Acostar al Niño Dios", esc(D.acostadaNino.subtitulo))}
     </div></div>` };
 }
@@ -452,25 +452,91 @@ function syncPos(scroll) {
 }
 function togglePos(c) { c.classList.toggle("done"); buzz(8); syncPos(c.classList.contains("done")); }
 
+/* ---------- VILLANCICOS PROPIOS (se guardan en el dispositivo) ---------- */
+const loadCustom = () => { try { return JSON.parse(store.get("songs-custom", "{}")) || {}; } catch (e) { return {}; } };
+const saveCustom = (o) => store.set("songs-custom", JSON.stringify(o));
+function allSongs() {
+  const c = loadCustom(), ids = new Set(BASE_SONGS.map((v) => v.id));
+  const base = BASE_SONGS.map((v) => (c[v.id] ? { ...v, secciones: c[v.id].secciones, custom: true } : v));
+  const own = Object.values(c).filter((v) => !ids.has(v.id)).map((v) => ({ ...v, custom: true, categoria: v.categoria || "Mis villancicos" }));
+  return base.concat(own);
+}
+function parseLyrics(t) {
+  return t.replace(/\r/g, "").split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean).map((b) => {
+    const m = b.match(/^coro[ \t]*:[ \t]*\n?([\s\S]*)$/i) || b.match(/^coro[ \t]*\n([\s\S]+)$/i);
+    return m && m[1].trim() ? { tipo: "coro", texto: m[1].trim() } : { tipo: "estrofa", texto: b };
+  });
+}
+const lyricsToText = (sec) => sec.map((s) => (s.tipo === "coro" ? "Coro:\n" + s.texto : s.texto)).join("\n\n");
+function toast(msg) {
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg; document.body.appendChild(t);
+  setTimeout(() => t.classList.add("out"), 2200); setTimeout(() => t.remove(), 2700);
+}
+let sheetCtx = null;
+function closeSheet() { $$("#sheet, .sheet-scrim").forEach((e) => e.remove()); sheetCtx = null; }
+function refreshSongs(openId) { const s = $("#songs"); if (s) s.innerHTML = songList(($("#q") || {}).value || "", openId); }
+function openSheet(id) {
+  closeSheet();
+  const v = id ? allSongs().find((x) => x.id === id) : null;
+  sheetCtx = { id: id || null, cat: v ? v.categoria : "Mis villancicos", base: !!(v && BASE_SONGS.some((b) => b.id === v.id)), custom: !!(v && v.custom) };
+  document.body.insertAdjacentHTML("beforeend", `<div class="sheet-scrim" data-act="sheet-close"></div>
+    <div class="sheet" id="sheet" role="dialog" aria-label="Letra del villancico">
+      <h3>${v ? "Letra de " + esc(v.titulo) : "Agregar villancico"}</h3>
+      <input id="sh-title" type="text" placeholder="Título del villancico" value="${v ? esc(v.titulo) : ""}"${v ? " disabled" : ""} autocomplete="off">
+      <textarea id="sh-text" placeholder="Pega aquí la letra…" spellcheck="false">${v && v.secciones && v.secciones.length ? esc(lyricsToText(v.secciones)) : ""}</textarea>
+      <p class="hint2">Separa las estrofas con una línea en blanco. Si un bloque es el coro, escribe <b>Coro:</b> al inicio.</p>
+      <div class="sheet-btns"><button class="btn gold" data-act="song-save">Guardar</button>
+        <button class="btn outline" data-act="song-copy">Copiar código</button>
+        <button class="btn outline" data-act="sheet-close">Cancelar</button>
+        ${sheetCtx.custom ? '<button class="btn outline danger" data-act="song-del">Quitar letra guardada</button>' : ""}</div>
+    </div>`);
+  setTimeout(() => { const f = v ? $("#sh-text") : $("#sh-title"); if (f) f.focus(); }, 350);
+}
+function sheetData() {
+  const titulo = $("#sh-title").value.trim(), secciones = parseLyrics($("#sh-text").value);
+  const id = sheetCtx.id || (titulo.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + "-" + Date.now().toString(36));
+  return { id, titulo, categoria: sheetCtx.cat, secciones };
+}
+function saveSheet() {
+  const d = sheetData();
+  if (!d.titulo) return toast("Escribe el título");
+  if (!d.secciones.length) return toast("Pega la letra del villancico");
+  const c = loadCustom(); c[d.id] = d; saveCustom(c);
+  closeSheet(); refreshSongs(d.id); toast("Villancico guardado ✓"); buzz(12);
+  setTimeout(() => { const o = $(`details[data-id="${d.id}"]`); if (o) o.scrollIntoView({ block: "start", behavior: "smooth" }); }, 300);
+}
+function copySheet() {
+  const d = sheetData();
+  if (!d.titulo || !d.secciones.length) return toast("Falta el título o la letra");
+  const txt = JSON.stringify(d, null, 2);
+  const ok = () => toast("Código copiado. Pégalo en villancicos-extra.js");
+  try { navigator.clipboard.writeText(txt).then(ok, () => toast("No se pudo copiar")); } catch (e) { toast("No se pudo copiar"); }
+}
+function delSheet() {
+  const c = loadCustom(); if (sheetCtx && c[sheetCtx.id]) { delete c[sheetCtx.id]; saveCustom(c); }
+  closeSheet(); refreshSongs(); toast("Letra quitada");
+}
+
 function songHtml(v) {
   if (!v.secciones || !v.secciones.length)
-    return `<div class="sec-estrofa"><p class="hint" style="text-align:left">Letra pendiente. Agrégala en <b>villancicos-extra.js</b>.</p></div>`;
+    return `<div class="sec-estrofa"><p class="hint" style="text-align:left">Letra pendiente.</p><button class="btn gold" data-act="song-edit" data-id="${esc(v.id)}">Pegar letra</button></div>`;
   return v.secciones.map((s, k) => s.tipo === "coro"
     ? `<div class="sec-coro" style="--k:${k}"><span class="qlabel">Coro</span><p>${nl(s.texto)}</p></div>`
     : `<div class="sec-estrofa" style="--k:${k}"><p>${nl(s.texto)}</p></div>`).join("");
 }
 function songList(q, openId) {
   const nq = norm(q.trim());
-  const list = ALL_SONGS.filter((v) => !nq ||
+  const list = allSongs().filter((v) => !nq ||
     norm(v.titulo + " " + v.categoria + " " + v.secciones.map((s) => s.texto).join(" ")).includes(nq));
   if (!list.length) return `<p class="hint" style="padding:1.5rem 0">No se encontraron villancicos para «${esc(q)}».</p>`;
   return list.map((v, i) => `<details class="xcard rise" style="--i:${Math.min(i, 8)}" data-id="${esc(v.id)}"${(nq || v.id === openId) ? " open" : ""}>
-    <summary><span><b>${esc(v.titulo)}</b><small>${esc(v.categoria)}</small></span>${IC.chev}</summary><div class="xbody">${songHtml(v)}</div></details>`).join("");
+    <summary><span><b>${esc(v.titulo)}</b><small>${esc(v.categoria)}${v.custom ? " · Guardado en tu dispositivo" : ""}</small></span>${IC.chev}</summary><div class="xbody">${songHtml(v)}${v.custom ? `<div class="songtools"><button class="btn outline" data-act="song-edit" data-id="${esc(v.id)}">Editar letra</button></div>` : ""}</div></details>`).join("");
 }
 function viewVillancicos(openId) {
   return {
     html: `<div class="view">${snow(22)}${topbar("Villancicos")}<div style="padding-top:.6rem">
     <div class="searchbox rise" style="--i:0"><input id="q" type="search" placeholder="Buscar villancico o letra…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Buscar villancico"></div>
+    <button class="btn outline rise" style="--i:1;width:100%;margin-bottom:.9rem" data-act="song-add">＋ Agregar villancico</button>
     <div id="songs">${songList("", openId)}</div></div></div>`,
     mount() {
       const o = $("details[open][data-id]");
@@ -480,7 +546,7 @@ function viewVillancicos(openId) {
 }
 function viewAcostar() {
   const a = NAVIDAD_DATA.acostadaNino;
-  const rorro = ALL_SONGS.find((v) => v.id === "a-la-rorro-nino");
+  const rorro = allSongs().find((v) => v.id === "a-la-rorro-nino");
   return { html: `<div class="view">${snow(22)}${topbar("Acostar al Niño Dios")}<div style="padding-top:.6rem">
     <div class="rise" style="--i:0"><h2 style="margin-bottom:.2rem">${esc(a.titulo)}</h2><span class="label">${esc(a.subtitulo)}</span></div>
     <div style="margin-top:1rem">${a.pasos.map((t, i) => `<div class="fstep rise" style="--i:${i + 1};cursor:default">${badge(i + 1)}<span class="tx"><span>${esc(t)}</span></span></div>`).join("")}</div>
@@ -492,7 +558,7 @@ function viewAcostar() {
 
 /* ---------- enrutador ---------- */
 function route() {
-  closeMenu();
+  closeMenu(); closeSheet();
   const [name, arg] = location.hash.replace(/^#\/?/, "").split("/");
   const fresh = sessionStorage.getItem("fresh") === "1"; sessionStorage.removeItem("fresh");
   let v;
@@ -535,6 +601,12 @@ document.addEventListener("click", (e) => {
     case "theme": theme = theme === "dark" ? "light" : "dark"; store.set("theme", theme); applySettings(); break;
     case "back": goBack(); break;
     case "exit": goBack(); break;
+    case "song-add": openSheet(null); break;
+    case "song-edit": openSheet(b.dataset.id); break;
+    case "song-save": saveSheet(); break;
+    case "song-copy": copySheet(); break;
+    case "song-del": delSheet(); break;
+    case "sheet-close": closeSheet(); break;
     case "pos-reset": $$(".pos").forEach((c) => c.classList.remove("done")); syncPos(true); break;
     case "menu": openMenu(); break;
     case "menu-close": closeMenu(); break;
@@ -554,10 +626,11 @@ document.addEventListener("input", (e) => {
   if (e.target.id === "q") $("#songs").innerHTML = songList(e.target.value);
 });
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeSheet();
   if (!P || !$("#stage") || ["SELECT", "INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
   if (e.key === "ArrowRight") goTo(P.i + 1, 1);
   else if (e.key === "ArrowLeft") goTo(P.i - 1, -1);
-  else if (e.key === "Escape") closeMenu();
+  else if (e.key === "Escape") { closeMenu(); closeSheet(); }
 });
 
 /* ---------- arranque ---------- */
