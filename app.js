@@ -54,6 +54,119 @@ const controls = () => `<div class="ctl">
   <button class="ib" data-act="theme" aria-label="Modo nocturno">${theme === "dark" ? IC.sun : IC.moon}</button></div>`;
 const topbar = (title) => `<header class="topbar"><button class="ib" data-act="back" aria-label="Volver">${IC.back}</button><h2>${esc(title)}</h2>${controls()}</header>`;
 
+/* ---------- REPRODUCTOR DE AUDIO (un solo audio a la vez) ---------- */
+const AUDIO = new Audio(); AUDIO.preload = "metadata";
+const AUDIO_CACHE = "rosario-audio-v1";
+let apOwner = null, apPending = null;
+const apProbed = {}, apCached = new Set();
+const songSrc = (v) => v.audio || `./audio/${v.id}.mp3`;
+const fmtT = (s) => (isFinite(s) && s > 0 ? Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") : "0:00");
+const AP_ICON = {
+  play: '<svg class="i-play" viewBox="0 0 24 24"><path d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11-6.8a1 1 0 0 0 0-1.72l-11-6.8A1 1 0 0 0 8 5.2z"/></svg>',
+  pause: '<svg class="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.2"/></svg>',
+  restart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4v4.5H8"/></svg>'
+};
+function playerHtml(src, sticky) {
+  return `<div class="aplayer${sticky ? " sticky" : ""}" data-src="${esc(src)}" hidden>
+    <button class="ap-play" data-act="ap-play" aria-label="Reproducir o pausar">${AP_ICON.play}${AP_ICON.pause}</button>
+    <div class="ap-mid"><input class="ap-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Progreso del audio">
+      <div class="ap-time"><span class="ap-cur">0:00</span><span class="ap-dur">0:00</span></div></div>
+    <button class="ap-restart" data-act="ap-restart" aria-label="Reiniciar audio">${AP_ICON.restart}</button></div>`;
+}
+/* Comprueba si el MP3 existe (sin mostrar errores): resuelve con la duración o false */
+function apProbe(src) {
+  const url = new URL(src, location.href).href;
+  if (apProbed[url]) return apProbed[url];
+  const attempt = () => new Promise((res) => {
+    const a = new Audio(); a.preload = "metadata";
+    let end = false;
+    const done = (v) => { if (end) return; end = true; clearTimeout(t); a.removeAttribute("src"); res(v); };
+    const t = setTimeout(() => done(false), 8000);
+    a.addEventListener("loadedmetadata", () => done(isFinite(a.duration) && a.duration > 0 ? a.duration : 1), { once: true });
+    a.addEventListener("error", () => done(false), { once: true });
+    a.src = url;
+  });
+  /* un reintento corto por si la primera lectura falla de forma pasajera */
+  const p = attempt().then((v) => v || new Promise((r) => setTimeout(r, 350)).then(attempt)).then((v) => { if (!v) delete apProbed[url]; return v; });
+  return (apProbed[url] = p);
+}
+function apInit(root) {
+  $$(".aplayer", root || document).forEach((el) => {
+    if (el.dataset.ready || el.closest("details:not([open])")) return;
+    el.dataset.ready = "1";
+    apProbe(el.dataset.src).then((dur) => {
+      if (dur && el.isConnected) { el.dataset.dur = dur; $(".ap-dur", el).textContent = fmtT(dur); el.hidden = false; }
+      else if (!dur) delete el.dataset.ready;
+    });
+  });
+}
+function apRender(el, cur, dur) {
+  const d = isFinite(dur) && dur > 0 ? dur : +el.dataset.dur || 0, seek = $(".ap-seek", el);
+  const v = d ? Math.min(1000, (cur / d) * 1000) : 0;
+  seek.value = v; seek.style.setProperty("--p", v / 10 + "%");
+  $(".ap-cur", el).textContent = fmtT(cur); $(".ap-dur", el).textContent = fmtT(d);
+}
+function apRelease() {
+  if (!apOwner) return;
+  AUDIO.pause(); const o = apOwner; apOwner = null; apPending = null;
+  o.classList.remove("playing"); delete o.dataset.drag; apRender(o, 0, 0);
+}
+function apStop() { apRelease(); if (AUDIO.getAttribute("src")) { AUDIO.removeAttribute("src"); AUDIO.load(); } }
+function apGC() { if (apOwner && !apOwner.isConnected) apStop(); }
+function apClaim(el) {
+  if (apOwner === el) return;
+  apRelease(); apOwner = el; apPending = null;
+  AUDIO.src = new URL(el.dataset.src, location.href).href; AUDIO.load();
+}
+function apPlay(el) {
+  if (!el) return;
+  apClaim(el);
+  if (AUDIO.paused) AUDIO.play().catch(() => {}); else AUDIO.pause();
+}
+function apRestart(el) {
+  if (!el) return;
+  apClaim(el); AUDIO.currentTime = 0; AUDIO.play().catch(() => {}); buzz(8);
+}
+function apSeekInput(inp) {
+  const el = inp.closest(".aplayer"); el.dataset.drag = "1";
+  const d = el === apOwner && isFinite(AUDIO.duration) ? AUDIO.duration : +el.dataset.dur || 0;
+  inp.style.setProperty("--p", inp.value / 10 + "%"); $(".ap-cur", el).textContent = fmtT((inp.value / 1000) * d);
+}
+function apSeekCommit(inp) {
+  const el = inp.closest(".aplayer"); delete el.dataset.drag;
+  apClaim(el);
+  if (isFinite(AUDIO.duration) && AUDIO.duration > 0) AUDIO.currentTime = (inp.value / 1000) * AUDIO.duration;
+  else apPending = inp.value / 1000;
+}
+function apCacheOnce(url) {
+  if (apCached.has(url)) return; apCached.add(url);
+  const sw = navigator.serviceWorker && navigator.serviceWorker.controller;
+  if (sw) sw.postMessage({ type: "cache-audio", url });
+  else if ("caches" in window) caches.open(AUDIO_CACHE).then((c) => c.match(url).then((h) => h || fetch(url).then((r) => { if (r.ok && r.status === 200) c.put(url, r); }))).catch(() => {});
+}
+AUDIO.addEventListener("loadedmetadata", () => {
+  if (!apOwner) return;
+  apOwner.dataset.dur = AUDIO.duration;
+  if (apPending != null) { AUDIO.currentTime = apPending * AUDIO.duration; apPending = null; }
+  apRender(apOwner, AUDIO.currentTime, AUDIO.duration);
+});
+AUDIO.addEventListener("timeupdate", () => { if (apOwner && !apOwner.dataset.drag) apRender(apOwner, AUDIO.currentTime, AUDIO.duration); });
+AUDIO.addEventListener("play", () => { if (apOwner) apOwner.classList.add("playing"); });
+AUDIO.addEventListener("playing", () => { if (apOwner) apCacheOnce(AUDIO.src); });
+AUDIO.addEventListener("pause", () => { if (apOwner) apOwner.classList.remove("playing"); });
+AUDIO.addEventListener("ended", () => {
+  if (!apOwner) return;
+  apOwner.classList.remove("playing"); AUDIO.currentTime = 0; apRender(apOwner, 0, AUDIO.duration);
+});
+AUDIO.addEventListener("error", () => {
+  if (!apOwner) return;
+  const o = apOwner; apOwner = null; o.classList.remove("playing"); o.hidden = true;   /* si falla, se oculta sin mostrar errores */
+});
+document.addEventListener("toggle", (e) => {
+  const d = e.target; if (!(d instanceof HTMLDetailsElement)) return;
+  if (d.open) apInit(d); else if (apOwner && d.contains(apOwner)) apStop();
+}, true);
+
 /* ---------- piezas de interfaz ---------- */
 function stars(n) {
   let h = "";
@@ -224,6 +337,7 @@ function viewPray(gid, fresh, posada) {
   };
 }
 
+const songBody = (v) => playerHtml(songSrc(v), true) + songHtml(v);
 function songFor(n) {
   const id = P.songs[n] || DEFAULT_SONGS[n - 1];
   return allSongs().find((v) => v.id === id) || singable()[0];
@@ -236,7 +350,7 @@ function stepHtml(s) {
     return pageHead("♪", s.section, "Hora de cantar", "Canten un villancico antes de seguir con el siguiente misterio.") +
       `<div class="songpick"><label for="songsel">Villancico</label><select id="songsel">${singable().map((x) =>
         `<option value="${esc(x.id)}"${x.id === v.id ? " selected" : ""}>${esc(x.titulo)}</option>`).join("")}</select></div>
-       <div id="songbody" class="songbody">${songHtml(v)}</div>`;
+       <div id="songbody" class="songbody">${songBody(v)}</div>`;
   }
   if (s.type === "text") return pageHead(s.badge, s.section, s.title, s.instr) + quote(s.text);
   if (s.type === "litany") return pageHead(s.badge, s.section, s.title, s.instr) + litany(s.lines);
@@ -265,6 +379,7 @@ function stepHtml(s) {
 function renderStep(animate) {
   const s = P.steps[P.i], st = $("#stage");
   if (!st) return;
+  apStop();
   $("#p-grp").textContent = P.g.name; $("#p-lbl").textContent = stepLabel(s);
   $("#p-dot").style.background = COLORS[P.g.id];
   const end = P.posada && P.i === P.steps.length - 1
@@ -272,6 +387,7 @@ function renderStep(animate) {
         <p style="margin:.4rem 0 .9rem">Ahora que han terminado de rezar, ¡es hora de pedir posada!</p>
         <a class="btn gold shimmer" href="#/posada" style="width:100%">${IC.pin} Pedir Posada</a></div>` : "";
   st.innerHTML = `<div class="page${animate ? (P.dir > 0 ? " in-r" : " in-l") : ""}">${stepHtml(s)}${end}</div>`;
+  apInit(st);
   autoStop(); const ab = $("#autoscroll"); if (ab) ab.hidden = s.type !== "song";
   window.scrollTo(0, 0);
   syncBar();
@@ -468,9 +584,10 @@ function viewPosada() {
     html: `<div class="view">${snow(22)}${topbar("Pedir Posada")}${garland()}<div style="padding-top:.6rem">
     <div class="rise" style="--i:0"><h2 style="margin-bottom:.2rem">${esc(p.titulo)}</h2><span class="label">${esc(p.subtitulo)}</span></div>
     <div class="card rise" style="--i:1;margin-top:.9rem"><p style="margin:0 0 .7rem">${esc(p.instrucciones)}</p><div class="legend">${legend}</div></div>
+    ${playerHtml(p.audio || "./audio/posada.mp3", true)}
     <div class="posbar rise" style="--i:2"><span class="hint2" style="margin:0">Toca cada estrofa al cantarla.</span><button class="btn outline" data-act="pos-reset" style="padding:.4rem .9rem;font-size:.82rem">Reiniciar</button></div>
     ${cards}</div></div>`,
-    mount() { syncPos(false); }
+    mount() { syncPos(false); apInit(app); }
   };
 }
 function syncPos(scroll) {
@@ -502,7 +619,7 @@ function toast(msg) {
 }
 let sheetCtx = null;
 function closeSheet() { $$("#sheet, .sheet-scrim").forEach((e) => e.remove()); sheetCtx = null; }
-function refreshSongs(openId) { const s = $("#songs"); if (s) s.innerHTML = songList(($("#q") || {}).value || "", openId); }
+function refreshSongs(openId) { const s = $("#songs"); if (s) { s.innerHTML = songList(($("#q") || {}).value || "", openId); apGC(); apInit(s); } }
 function openSheet(id) {
   closeSheet();
   const v = id ? allSongs().find((x) => x.id === id) : null;
@@ -558,7 +675,7 @@ function songList(q, openId) {
     norm(v.titulo + " " + v.categoria + " " + v.secciones.map((s) => s.texto).join(" ")).includes(nq));
   if (!list.length) return `<p class="hint" style="padding:1.5rem 0">No se encontraron villancicos para «${esc(q)}».</p>`;
   return list.map((v, i) => `<details class="xcard rise" style="--i:${Math.min(i, 8)}" data-id="${esc(v.id)}"${(nq || v.id === openId) ? " open" : ""}>
-    <summary><span><b>${esc(v.titulo)}</b><small>${esc(v.categoria)}${v.custom ? " · Guardado en tu dispositivo" : ""}</small></span>${IC.chev}</summary><div class="xbody">${songHtml(v)}${v.custom ? `<div class="songtools"><button class="btn outline" data-act="song-edit" data-id="${esc(v.id)}">Editar letra</button></div>` : ""}</div></details>`).join("");
+    <summary><span><b>${esc(v.titulo)}</b><small>${esc(v.categoria)}${v.custom ? " · Guardado en tu dispositivo" : ""}</small></span>${IC.chev}</summary><div class="xbody">${playerHtml(songSrc(v))}${songHtml(v)}${v.custom ? `<div class="songtools"><button class="btn outline" data-act="song-edit" data-id="${esc(v.id)}">Editar letra</button></div>` : ""}</div></details>`).join("");
 }
 function viewVillancicos(openId) {
   return {
@@ -568,6 +685,7 @@ function viewVillancicos(openId) {
     <div id="songs">${songList("", openId)}</div></div>
     <button id="autoscroll" class="autobtn" data-act="auto">▶ Desplazar</button></div>`,
     mount() {
+      apInit(app);
       const o = $("details[open][data-id]");
       if (o && openId) setTimeout(() => o.scrollIntoView({ block: "start", behavior: "smooth" }), 400);
     }
@@ -587,7 +705,7 @@ function viewAcostar() {
 
 /* ---------- enrutador ---------- */
 function route() {
-  closeMenu(); closeSheet(); autoStop();
+  closeMenu(); closeSheet(); autoStop(); apStop();
   const [name, arg] = location.hash.replace(/^#\/?/, "").split("/");
   const fresh = sessionStorage.getItem("fresh") === "1"; sessionStorage.removeItem("fresh");
   let v;
@@ -631,6 +749,8 @@ document.addEventListener("click", (e) => {
     case "back": goBack(); break;
     case "exit": goBack(); break;
     case "auto": autoCycle(); break;
+    case "ap-play": apPlay(b.closest(".aplayer")); break;
+    case "ap-restart": apRestart(b.closest(".aplayer")); break;
     case "song-add": openSheet(null); break;
     case "song-edit": openSheet(b.dataset.id); break;
     case "song-save": saveSheet(); break;
@@ -647,13 +767,15 @@ document.addEventListener("click", (e) => {
   }
 });
 document.addEventListener("change", (e) => {
+  if (e.target.classList.contains("ap-seek")) return apSeekCommit(e.target);
   if (e.target.id !== "songsel" || !P) return;
   const s = P.steps[P.i]; if (s.type !== "song") return;
-  autoStop(); P.songs[s.n] = e.target.value;
-  $("#songbody").innerHTML = songHtml(songFor(s.n)); $("#p-lbl").textContent = stepLabel(s); buzz(8);
+  autoStop(); apStop(); P.songs[s.n] = e.target.value;
+  $("#songbody").innerHTML = songBody(songFor(s.n)); apInit($("#songbody")); $("#p-lbl").textContent = stepLabel(s); buzz(8);
 });
 document.addEventListener("input", (e) => {
-  if (e.target.id === "q") $("#songs").innerHTML = songList(e.target.value);
+  if (e.target.id === "q") { $("#songs").innerHTML = songList(e.target.value); apGC(); apInit($("#songs")); }
+  else if (e.target.classList.contains("ap-seek")) apSeekInput(e.target);
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeSheet();

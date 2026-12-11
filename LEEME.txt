@@ -1,0 +1,14 @@
+Sube aquí tus archivos MP3 (nombres exactos, todo en minúsculas):
+
+  posada.mp3                  -> Pedir Posada
+  noche-de-paz.mp3
+  campana-sobre-campana.mp3
+  los-peces-en-el-rio.mp3
+  arre-borriquito.mp3
+  a-la-rorro-nino.mp3
+  venid-fieles-todos.mp3
+  dale-dale-dale.mp3
+  el-nino-del-tambor.mp3
+
+Los villancicos que agregues desde la app usan ./audio/<id>.mp3.
+Si un MP3 todavía no existe, la app oculta su reproductor automáticamente.

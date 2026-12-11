@@ -4,6 +4,7 @@ export const NAVIDAD_DATA = {
   posada: {
     titulo: "Canto para Pedir Posada",
     subtitulo: "Tradición navideña mexicana",
+    audio: "./audio/posada.mp3",
     instrucciones:
       "Un grupo permanece afuera con las velas y los peregrinos, y otro adentro de la casa. Al llegar al final, se abren las puertas y todos cantan juntos.",
     estrofas: [
@@ -104,6 +105,7 @@ export const NAVIDAD_DATA = {
   villancicos: [
     {
       id: "noche-de-paz",
+      audio: "./audio/noche-de-paz.mp3",
       titulo: "Noche de Paz",
       categoria: "Clásico",
       secciones: [
@@ -126,6 +128,7 @@ export const NAVIDAD_DATA = {
     },
     {
       id: "campana-sobre-campana",
+      audio: "./audio/campana-sobre-campana.mp3",
       titulo: "Campana sobre Campana",
       categoria: "Clásico",
       secciones: [
@@ -173,6 +176,7 @@ export const NAVIDAD_DATA = {
     },
     {
       id: "los-peces-en-el-rio",
+      audio: "./audio/los-peces-en-el-rio.mp3",
       titulo: "Los Peces en el Río",
       categoria: "Clásico",
       secciones: [
@@ -210,6 +214,7 @@ export const NAVIDAD_DATA = {
     },
     {
       id: "arre-borriquito",
+      audio: "./audio/arre-borriquito.mp3",
       titulo: "Arre Borriquito",
       categoria: "Alegre",
       secciones: [
@@ -237,6 +242,7 @@ export const NAVIDAD_DATA = {
     },
     {
       id: "a-la-rorro-nino",
+      audio: "./audio/a-la-rorro-nino.mp3",
       titulo: "A la Rorro Niño",
       categoria: "Arrullo",
       secciones: [
@@ -289,6 +295,7 @@ export const NAVIDAD_DATA = {
     },
     {
       id: "venid-fieles-todos",
+      audio: "./audio/venid-fieles-todos.mp3",
       titulo: "Venid, Fieles Todos (Adeste Fideles)",
       categoria: "Solemne",
       secciones: [
@@ -326,6 +333,7 @@ export const NAVIDAD_DATA = {
     },
     {
       id: "dale-dale-dale",
+      audio: "./audio/dale-dale-dale.mp3",
       titulo: "Dale, Dale, Dale (Piñata)",
       categoria: "Posadas",
       secciones: [
