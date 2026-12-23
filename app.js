@@ -653,6 +653,73 @@ function restoreSong(id) {
   if (allSongs(true).some((v) => v.hidden)) { const l = $("#restore-list"); if (l) l.innerHTML = restoreRows(); } else closeSheet();
 }
 function restoreAll() { saveHidden([]); closeSheet(); refreshSongs(); toast("Villancicos restaurados ✓"); }
+/* ---------- RESPALDO Y COMPARTIR ENTRE DISPOSITIVOS ---------- */
+const b64u = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+const unb64u = (s) => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+async function streamBytes(bytes, Ctor) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new Ctor("deflate-raw"))).arrayBuffer()); }
+async function packBackup() {
+  const json = JSON.stringify({ v: 1, custom: loadCustom(), hidden: loadHidden() });
+  let bytes = new TextEncoder().encode(json), tag = "j";
+  if ("CompressionStream" in window) { try { bytes = await streamBytes(bytes, CompressionStream); tag = "z"; } catch (e) {} }
+  return tag + "." + b64u(bytes);
+}
+async function unpackBackup(str) {
+  str = String(str).trim();
+  const m = str.match(/#\/importar\/([^\s]+)/); if (m) str = m[1];
+  if (str.startsWith("{")) return JSON.parse(str);
+  let bytes = unb64u(str.slice(2));
+  if (str[0] === "z") bytes = await streamBytes(bytes, DecompressionStream);
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+function cleanSong(o) {
+  if (!o || typeof o.id !== "string" || typeof o.titulo !== "string" || !Array.isArray(o.secciones)) return null;
+  const sec = o.secciones.filter((s) => s && typeof s.texto === "string" && s.texto.trim()).map((s) => ({ tipo: s.tipo === "coro" ? "coro" : "estrofa", texto: s.texto }));
+  return sec.length ? { id: o.id.slice(0, 80), titulo: o.titulo.slice(0, 120), categoria: typeof o.categoria === "string" ? o.categoria.slice(0, 40) : "Mis villancicos", secciones: sec } : null;
+}
+function applyBackup(d) {
+  const c = loadCustom(); let n = 0;
+  Object.values((d && d.custom) || {}).forEach((s) => { const cs = cleanSong(s); if (cs) { c[cs.id] = cs; n++; } });
+  saveCustom(c);
+  if (d && Array.isArray(d.hidden)) saveHidden(d.hidden.filter((x) => typeof x === "string"));
+  return n;
+}
+const backupLink = async () => location.origin + location.pathname + "#/importar/" + (await packBackup());
+const hasChanges = () => Object.keys(loadCustom()).length || loadHidden().length;
+let pendingImport = null;
+function openBackup() {
+  sheetShell(`<h3>Respaldo y compartir</h3>
+    <p>Tus letras y los villancicos que quitas se guardan solo en este dispositivo. Para verlos en otro, comparte el enlace y ábrelo allá.</p>
+    <div class="sheet-btns" style="margin-bottom:1rem"><button class="btn gold" data-act="bk-share">Compartir enlace</button><button class="btn outline" data-act="bk-copy">Copiar respaldo</button></div>
+    <textarea id="bk-in" style="min-height:7rem" placeholder="Para importar: pega aquí el enlace o el respaldo del otro dispositivo…" spellcheck="false"></textarea>
+    <div class="sheet-btns"><button class="btn navy" data-act="bk-import">Importar</button><button class="btn outline" data-act="sheet-close">Cerrar</button></div>
+    <p class="hint2" style="margin:.8rem 0 0">Para que aparezcan en todos los dispositivos sin importar nada, usa <b>Copiar código</b> en cada letra y pégalo en <b>villancicos-extra.js</b>.</p>`);
+}
+async function backupShare() {
+  if (!hasChanges()) return toast("Aún no tienes cambios guardados");
+  const url = await backupLink();
+  if (navigator.share) { try { await navigator.share({ title: "Mis villancicos", text: "Abre este enlace para importar mis villancicos:", url }); return; } catch (e) { if (e && e.name === "AbortError") return; } }
+  try { await navigator.clipboard.writeText(url); toast("Enlace copiado. Ábrelo en el otro dispositivo"); } catch (e) { toast("No se pudo copiar el enlace"); }
+}
+async function backupCopy() {
+  if (!hasChanges()) return toast("Aún no tienes cambios guardados");
+  try { await navigator.clipboard.writeText(await backupLink()); toast("Respaldo copiado ✓"); } catch (e) { toast("No se pudo copiar"); }
+}
+async function backupImportText() {
+  const t = ($("#bk-in") || {}).value || "";
+  if (!t.trim()) return toast("Pega primero el enlace o el respaldo");
+  try { const d = await unpackBackup(t); const n = applyBackup(d); closeSheet(); refreshSongs(); toast(n ? `${n} villancico${n > 1 ? "s" : ""} importado${n > 1 ? "s" : ""} ✓` : "Respaldo aplicado ✓"); }
+  catch (e) { toast("El respaldo no es válido"); }
+}
+function startImport(payload) {
+  unpackBackup(payload).then((d) => {
+    history.replaceState(null, "", "#/villancicos");
+    const n = Object.values(d.custom || {}).map(cleanSong).filter(Boolean).length, h = Array.isArray(d.hidden) ? d.hidden.length : 0;
+    if (!n && !h) return toast("El enlace no tiene villancicos");
+    pendingImport = d;
+    sheetShell(`<h3>Importar villancicos</h3><p>Este enlace trae ${n} villancico${n === 1 ? "" : "s"} guardado${n === 1 ? "" : "s"}${h ? ` y ${h} quitado${h === 1 ? "" : "s"} de la lista` : ""}. Se agregarán o actualizarán en este dispositivo.</p>
+      <div class="sheet-btns"><button class="btn gold" data-act="bk-import-ok">Importar</button><button class="btn outline" data-act="sheet-close">Cancelar</button></div>`);
+  }).catch(() => { history.replaceState(null, "", "#/villancicos"); toast("El enlace no es válido"); });
+}
 function openSheet(id) {
   closeSheet();
   const v = id ? allSongs().find((x) => x.id === id) : null;
@@ -716,7 +783,7 @@ function viewVillancicos(openId) {
   return {
     html: `<div class="view">${snow(22)}${topbar("Villancicos")}${garland()}<div style="padding-top:.6rem">
     <div class="searchbox rise" style="--i:0"><input id="q" type="search" placeholder="Buscar villancico o letra…" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Buscar villancico"></div>
-    <button class="btn outline rise" style="--i:1;width:100%;margin-bottom:.9rem" data-act="song-add">＋ Agregar villancico</button>
+    <div class="row rise" style="--i:1;margin-bottom:.9rem"><button class="btn outline" style="flex:1" data-act="song-add">＋ Agregar villancico</button><button class="btn outline" style="flex:1" data-act="backup">⇄ Respaldo</button></div>
     <div id="songs">${songList("", openId)}</div></div>
     <button id="autoscroll" class="autobtn" data-act="auto">▶ Desplazar</button></div>`,
     mount() {
@@ -751,6 +818,7 @@ function route() {
   else if (name === "navidad") v = viewNavidad();
   else if (name === "posada") v = viewPosada();
   else if (name === "villancicos") v = viewVillancicos(arg);
+  else if (name === "importar") { v = viewVillancicos(); const m0 = v.mount; v.mount = () => { if (m0) m0(); startImport(arg); }; }
   else if (name === "rosario-posada") v = viewPray("gozosos", fresh, true);
   else if (name === "acostar") v = viewAcostar();
   else v = viewHome();
@@ -786,6 +854,11 @@ document.addEventListener("click", (e) => {
     case "auto": autoCycle(); break;
     case "ap-play": apPlay(b.closest(".aplayer")); break;
     case "ap-restart": apRestart(b.closest(".aplayer")); break;
+    case "backup": openBackup(); break;
+    case "bk-share": backupShare(); break;
+    case "bk-copy": backupCopy(); break;
+    case "bk-import": backupImportText(); break;
+    case "bk-import-ok": { const n = applyBackup(pendingImport); pendingImport = null; closeSheet(); refreshSongs(); toast(`${n} villancico${n === 1 ? "" : "s"} importado${n === 1 ? "" : "s"} ✓`); break; }
     case "song-hide": openConfirm(b.dataset.id); break;
     case "song-hide-ok": hideSong(b.dataset.id); break;
     case "song-restore-open": openRestore(); break;
