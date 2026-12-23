@@ -675,7 +675,7 @@ function songList(q, openId) {
     norm(v.titulo + " " + v.categoria + " " + v.secciones.map((s) => s.texto).join(" ")).includes(nq));
   if (!list.length) return `<p class="hint" style="padding:1.5rem 0">No se encontraron villancicos para «${esc(q)}».</p>`;
   return list.map((v, i) => `<details class="xcard rise" style="--i:${Math.min(i, 8)}" data-id="${esc(v.id)}"${(nq || v.id === openId) ? " open" : ""}>
-    <summary><span><b>${esc(v.titulo)}</b><small>${esc(v.categoria)}${v.custom ? " · Guardado en tu dispositivo" : ""}</small></span>${IC.chev}</summary><div class="xbody">${playerHtml(songSrc(v))}${songHtml(v)}${v.custom ? `<div class="songtools"><button class="btn outline" data-act="song-edit" data-id="${esc(v.id)}">Editar letra</button></div>` : ""}</div></details>`).join("");
+    <summary><span><b>${esc(v.titulo)}</b><small>${esc(v.categoria)}${v.custom ? " · Guardado en tu dispositivo" : ""}</small></span>${IC.chev}</summary><div class="xbody">${playerHtml(songSrc(v))}${songHtml(v)}${v.secciones && v.secciones.length ? `<div class="songtools"><button class="btn outline" data-act="song-edit" data-id="${esc(v.id)}">Editar letra</button></div>` : ""}</div></details>`).join("");
 }
 function viewVillancicos(openId) {
   return {
