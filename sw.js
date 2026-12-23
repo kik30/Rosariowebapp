@@ -1,7 +1,7 @@
 /* Service Worker — Cache First (con actualización en segundo plano).
    IMPORTANTE: sube el número de CACHE_NAME cada vez que cambies archivos de la app.
    Los MP3 NO se precargan: se guardan en su propio caché la primera vez que se reproducen. */
-const CACHE_NAME = "rosario-pwa-v9";
+const CACHE_NAME = "rosario-pwa-v10";
 const AUDIO_CACHE = "rosario-audio-v1";   /* no cambiar: así los MP3 no se vuelven a descargar al actualizar la app */
 const ASSETS = [
   "./", "./index.html", "./styles.css", "./app.js", "./data-rosario.js", "./data-navidad.js", "./villancicos-extra.js", "./manifest.json",

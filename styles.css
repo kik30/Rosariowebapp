@@ -343,3 +343,11 @@ button:disabled{opacity:.4;cursor:default}
 .ap-restart:active{transform:rotate(-200deg);background:var(--bd)}
 .ap-restart svg{width:1.2rem;height:1.2rem}
 .xbody .aplayer{margin-top:.2rem}
+
+/* Quitar / restaurar villancicos */
+.songtools{display:flex;flex-wrap:wrap;gap:.5rem}
+.btn.danger-fill{background:#B5483F;color:#fff}
+.sheet p{margin:0 0 1rem;line-height:1.55}
+.rrow{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.55rem 0;border-bottom:1px solid var(--bd)}
+.rrow:last-child{border-bottom:0}.rrow span{font-family:var(--serif);font-size:1.02rem}
+.rrow .btn{padding:.45rem 1rem;font-size:.85rem}

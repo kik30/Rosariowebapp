@@ -340,7 +340,8 @@ function viewPray(gid, fresh, posada) {
 const songBody = (v) => playerHtml(songSrc(v), true) + songHtml(v);
 function songFor(n) {
   const id = P.songs[n] || DEFAULT_SONGS[n - 1];
-  return allSongs().find((v) => v.id === id) || singable()[0];
+  return allSongs().find((v) => v.id === id) || singable()[0] ||
+    { id: "-", titulo: "Sin villancicos", secciones: [{ tipo: "estrofa", texto: "No hay villancicos disponibles. Restáuralos o agrega uno desde el Cancionero." }] };
 }
 const stepLabel = (s) => (s.type === "song" ? "♪ " + songFor(s.n).titulo : s.label);
 
@@ -600,11 +601,15 @@ function togglePos(c) { c.classList.toggle("done"); buzz(8); if (c.classList.con
 /* ---------- VILLANCICOS PROPIOS (se guardan en el dispositivo) ---------- */
 const loadCustom = () => { try { return JSON.parse(store.get("songs-custom", "{}")) || {}; } catch (e) { return {}; } };
 const saveCustom = (o) => store.set("songs-custom", JSON.stringify(o));
-function allSongs() {
+const loadHidden = () => { try { const h = JSON.parse(store.get("songs-hidden", "[]")); return Array.isArray(h) ? h : []; } catch (e) { return []; } };
+const saveHidden = (h) => store.set("songs-hidden", JSON.stringify(h));
+function allSongs(all) {
   const c = loadCustom(), ids = new Set(BASE_SONGS.map((v) => v.id));
   const base = BASE_SONGS.map((v) => (c[v.id] ? { ...v, secciones: c[v.id].secciones, custom: true } : v));
   const own = Object.values(c).filter((v) => !ids.has(v.id)).map((v) => ({ ...v, custom: true, categoria: v.categoria || "Mis villancicos" }));
-  return base.concat(own);
+  const hid = new Set(loadHidden());
+  const list = base.concat(own).map((v) => (hid.has(v.id) ? { ...v, hidden: true } : v));
+  return all ? list : list.filter((v) => !v.hidden);
 }
 function parseLyrics(t) {
   return t.replace(/\r/g, "").split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean).map((b) => {
@@ -620,6 +625,34 @@ function toast(msg) {
 let sheetCtx = null;
 function closeSheet() { $$("#sheet, .sheet-scrim").forEach((e) => e.remove()); sheetCtx = null; }
 function refreshSongs(openId) { const s = $("#songs"); if (s) { s.innerHTML = songList(($("#q") || {}).value || "", openId); apGC(); apInit(s); } }
+function sheetShell(inner) {
+  closeSheet();
+  document.body.insertAdjacentHTML("beforeend", `<div class="sheet-scrim" data-act="sheet-close"></div><div class="sheet" id="sheet" role="dialog">${inner}</div>`);
+}
+function openConfirm(id) {
+  const v = allSongs(true).find((x) => x.id === id); if (!v) return;
+  const own = !BASE_SONGS.some((b) => b.id === id);
+  sheetShell(`<h3>¿Quitar «${esc(v.titulo)}»?</h3>
+    <p>${own ? "Se borrará de este dispositivo junto con la letra que guardaste." : "Dejará de aparecer en el cancionero y en el selector de «Hora de cantar». Puedes restaurarlo cuando quieras."}</p>
+    <div class="sheet-btns"><button class="btn danger-fill" data-act="song-hide-ok" data-id="${esc(id)}">Quitar</button><button class="btn outline" data-act="sheet-close">Cancelar</button></div>`);
+}
+function hideSong(id) {
+  if (!BASE_SONGS.some((b) => b.id === id)) { const c = loadCustom(); delete c[id]; saveCustom(c); }
+  else { const h = loadHidden(); if (!h.includes(id)) { h.push(id); saveHidden(h); } }
+  closeSheet(); refreshSongs(); toast("Villancico quitado"); buzz(10);
+}
+const restoreRows = () => allSongs(true).filter((v) => v.hidden).map((v) =>
+  `<div class="rrow"><span>${esc(v.titulo)}</span><button class="btn outline" data-act="song-restore" data-id="${esc(v.id)}">Restaurar</button></div>`).join("");
+function openRestore() {
+  if (!allSongs(true).some((v) => v.hidden)) return;
+  sheetShell(`<h3>Villancicos quitados</h3><div id="restore-list">${restoreRows()}</div>
+    <div class="sheet-btns" style="margin-top:.8rem"><button class="btn gold" data-act="song-restore-all">Restaurar todos</button><button class="btn outline" data-act="sheet-close">Cerrar</button></div>`);
+}
+function restoreSong(id) {
+  saveHidden(loadHidden().filter((x) => x !== id)); refreshSongs(id); toast("Villancico restaurado ✓");
+  if (allSongs(true).some((v) => v.hidden)) { const l = $("#restore-list"); if (l) l.innerHTML = restoreRows(); } else closeSheet();
+}
+function restoreAll() { saveHidden([]); closeSheet(); refreshSongs(); toast("Villancicos restaurados ✓"); }
 function openSheet(id) {
   closeSheet();
   const v = id ? allSongs().find((x) => x.id === id) : null;
@@ -673,9 +706,11 @@ function songList(q, openId) {
   const nq = norm(q.trim());
   const list = allSongs().filter((v) => !nq ||
     norm(v.titulo + " " + v.categoria + " " + v.secciones.map((s) => s.texto).join(" ")).includes(nq));
-  if (!list.length) return `<p class="hint" style="padding:1.5rem 0">No se encontraron villancicos para «${esc(q)}».</p>`;
+  const nh = allSongs(true).filter((v) => v.hidden).length;
+  const foot = nh ? `<button class="btn outline" style="width:100%;margin-top:.4rem" data-act="song-restore-open">Restaurar villancicos quitados (${nh})</button>` : "";
+  if (!list.length) return `<p class="hint" style="padding:1.5rem 0">${nq ? `No se encontraron villancicos para «${esc(q)}».` : "No hay villancicos en la lista."}</p>` + foot;
   return list.map((v, i) => `<details class="xcard rise" style="--i:${Math.min(i, 8)}" data-id="${esc(v.id)}"${(nq || v.id === openId) ? " open" : ""}>
-    <summary><span><b>${esc(v.titulo)}</b><small>${esc(v.categoria)}${v.custom ? " · Guardado en tu dispositivo" : ""}</small></span>${IC.chev}</summary><div class="xbody">${playerHtml(songSrc(v))}${songHtml(v)}${v.secciones && v.secciones.length ? `<div class="songtools"><button class="btn outline" data-act="song-edit" data-id="${esc(v.id)}">Editar letra</button></div>` : ""}</div></details>`).join("");
+    <summary><span><b>${esc(v.titulo)}</b><small>${esc(v.categoria)}${v.custom ? " · Guardado en tu dispositivo" : ""}</small></span>${IC.chev}</summary><div class="xbody">${playerHtml(songSrc(v))}${songHtml(v)}<div class="songtools">${v.secciones && v.secciones.length ? `<button class="btn outline" data-act="song-edit" data-id="${esc(v.id)}">Editar letra</button>` : ""}<button class="btn outline danger" data-act="song-hide" data-id="${esc(v.id)}">Quitar de la lista</button></div></div></details>`).join("") + foot;
 }
 function viewVillancicos(openId) {
   return {
@@ -751,6 +786,11 @@ document.addEventListener("click", (e) => {
     case "auto": autoCycle(); break;
     case "ap-play": apPlay(b.closest(".aplayer")); break;
     case "ap-restart": apRestart(b.closest(".aplayer")); break;
+    case "song-hide": openConfirm(b.dataset.id); break;
+    case "song-hide-ok": hideSong(b.dataset.id); break;
+    case "song-restore-open": openRestore(); break;
+    case "song-restore": restoreSong(b.dataset.id); break;
+    case "song-restore-all": restoreAll(); break;
     case "song-add": openSheet(null); break;
     case "song-edit": openSheet(b.dataset.id); break;
     case "song-save": saveSheet(); break;
