@@ -50,3 +50,7 @@ export const VILLANCICOS_EXTRA = [
   { id: "blanca-navidad", titulo: "Blanca Navidad", categoria: "Popular", secciones: [] },
   { id: "rodolfo-el-reno", titulo: "Rodolfo el Reno", categoria: "Popular", secciones: [] }
 ];
+
+// Villancicos que NO se muestran (ids). Puedes quitar o agregar ids aquí,
+// o generar este archivo desde la app: Cancionero → Respaldo → Copiar para GitHub.
+export const VILLANCICOS_OCULTOS = [];

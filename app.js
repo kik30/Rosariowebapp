@@ -1,7 +1,7 @@
 /* Rezando el Rosario — lógica de la aplicación (Vanilla JS, ES Modules) */
 import { Prayers, Textos, MEDITANDO, KYRIE, INVOCACIONES, CORDERO, GRUPOS, FAMILIA_PASOS, MAPA_PASOS } from "./data-rosario.js";
 import { NAVIDAD_DATA } from "./data-navidad.js";
-import { VILLANCICOS_EXTRA } from "./villancicos-extra.js";
+import { VILLANCICOS_EXTRA, VILLANCICOS_OCULTOS } from "./villancicos-extra.js";
 const BASE_SONGS = [...NAVIDAD_DATA.villancicos, ...VILLANCICOS_EXTRA];
 const singable = () => allSongs().filter((v) => v.secciones && v.secciones.length);
 const DEFAULT_SONGS = ["campana-sobre-campana", "los-peces-en-el-rio", "noche-de-paz", "venid-fieles-todos", "a-la-rorro-nino"];
@@ -601,7 +601,7 @@ function togglePos(c) { c.classList.toggle("done"); buzz(8); if (c.classList.con
 /* ---------- VILLANCICOS PROPIOS (se guardan en el dispositivo) ---------- */
 const loadCustom = () => { try { return JSON.parse(store.get("songs-custom", "{}")) || {}; } catch (e) { return {}; } };
 const saveCustom = (o) => store.set("songs-custom", JSON.stringify(o));
-const loadHidden = () => { try { const h = JSON.parse(store.get("songs-hidden", "[]")); return Array.isArray(h) ? h : []; } catch (e) { return []; } };
+const loadHidden = () => { try { const raw = store.get("songs-hidden", null); if (raw === null) return (VILLANCICOS_OCULTOS || []).slice(); const h = JSON.parse(raw); return Array.isArray(h) ? h : []; } catch (e) { return []; } };
 const saveHidden = (h) => store.set("songs-hidden", JSON.stringify(h));
 function allSongs(all) {
   const c = loadCustom(), ids = new Set(BASE_SONGS.map((v) => v.id));
@@ -685,14 +685,37 @@ function applyBackup(d) {
 }
 const backupLink = async () => location.origin + location.pathname + "#/importar/" + (await packBackup());
 const hasChanges = () => Object.keys(loadCustom()).length || loadHidden().length;
+function repoFileText() {
+  const c = loadCustom(), extraIds = new Set(VILLANCICOS_EXTRA.map((v) => v.id));
+  const baseIds = new Set(NAVIDAD_DATA.villancicos.map((v) => v.id));
+  const list = VILLANCICOS_EXTRA.map((v) => (c[v.id] ? { id: v.id, titulo: v.titulo, categoria: v.categoria, secciones: c[v.id].secciones } : v))
+    .concat(Object.values(c).filter((v) => !extraIds.has(v.id) && !baseIds.has(v.id)).map((v) => ({ id: v.id, titulo: v.titulo, categoria: v.categoria || "Mis villancicos", secciones: v.secciones })));
+  const body = list.map((v) => "  " + JSON.stringify(v, null, 2).replace(/\n/g, "\n  ")).join(",\n");
+  return `// villancicos-extra.js — generado desde la app (Respaldo → Copiar para GitHub)
+// Formato: { id, titulo, categoria, secciones: [ { tipo: "estrofa" | "coro", texto } ] }
+// El audio de cada uno se busca en ./audio/<id>.mp3 (si no existe, el reproductor se oculta).
+// Después de editar este archivo, sube la versión en sw.js (CACHE_NAME).
+
+export const VILLANCICOS_EXTRA = [
+${body}
+];
+
+// Villancicos que NO se muestran (ids). Puedes quitar o agregar ids aquí.
+export const VILLANCICOS_OCULTOS = ${JSON.stringify(loadHidden())};
+`;
+}
+async function backupRepo() {
+  if (!hasChanges()) return toast("Aún no tienes cambios guardados");
+  try { await navigator.clipboard.writeText(repoFileText()); toast("Copiado. Pégalo en villancicos-extra.js"); } catch (e) { toast("No se pudo copiar"); }
+}
 let pendingImport = null;
 function openBackup() {
   sheetShell(`<h3>Respaldo y compartir</h3>
     <p>Tus letras y los villancicos que quitas se guardan solo en este dispositivo. Para verlos en otro, comparte el enlace y ábrelo allá.</p>
-    <div class="sheet-btns" style="margin-bottom:1rem"><button class="btn gold" data-act="bk-share">Compartir enlace</button><button class="btn outline" data-act="bk-copy">Copiar respaldo</button></div>
+    <div class="sheet-btns" style="margin-bottom:1rem"><button class="btn gold" data-act="bk-share">Compartir enlace</button><button class="btn outline" data-act="bk-copy">Copiar respaldo</button><button class="btn outline" data-act="bk-repo">Copiar para GitHub</button></div>
     <textarea id="bk-in" style="min-height:7rem" placeholder="Para importar: pega aquí el enlace o el respaldo del otro dispositivo…" spellcheck="false"></textarea>
     <div class="sheet-btns"><button class="btn navy" data-act="bk-import">Importar</button><button class="btn outline" data-act="sheet-close">Cerrar</button></div>
-    <p class="hint2" style="margin:.8rem 0 0">Para que aparezcan en todos los dispositivos sin importar nada, usa <b>Copiar código</b> en cada letra y pégalo en <b>villancicos-extra.js</b>.</p>`);
+    <p class="hint2" style="margin:.8rem 0 0"><b>Copiar para GitHub</b> genera el archivo <b>villancicos-extra.js</b> completo con tus letras y los villancicos quitados. Pégalo en tu repositorio (reemplazando todo el contenido) y los verán todos los dispositivos.</p>`);
 }
 async function backupShare() {
   if (!hasChanges()) return toast("Aún no tienes cambios guardados");
@@ -857,6 +880,7 @@ document.addEventListener("click", (e) => {
     case "backup": openBackup(); break;
     case "bk-share": backupShare(); break;
     case "bk-copy": backupCopy(); break;
+    case "bk-repo": backupRepo(); break;
     case "bk-import": backupImportText(); break;
     case "bk-import-ok": { const n = applyBackup(pendingImport); pendingImport = null; closeSheet(); refreshSongs(); toast(`${n} villancico${n === 1 ? "" : "s"} importado${n === 1 ? "" : "s"} ✓`); break; }
     case "song-hide": openConfirm(b.dataset.id); break;
