@@ -351,3 +351,10 @@ button:disabled{opacity:.4;cursor:default}
 .rrow{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.55rem 0;border-bottom:1px solid var(--bd)}
 .rrow:last-child{border-bottom:0}.rrow span{font-family:var(--serif);font-size:1.02rem}
 .rrow .btn{padding:.45rem 1rem;font-size:.85rem}
+
+/* Corrección: la estrofa "now" y las "done" de Pedir Posada */
+.pos.rise{opacity:1;animation-fill-mode:backwards}
+.pos.rise.reveal{opacity:0}
+.pos.rise.revealed{opacity:1;animation:rise .6s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:0s}
+.pos.rise.now{opacity:1;animation:rise .6s cubic-bezier(.2,.7,.2,1) backwards,glowpulse 2s ease-in-out infinite;animation-delay:calc(var(--i,0)*70ms),0s}
+.pos.rise.done{opacity:.42}
